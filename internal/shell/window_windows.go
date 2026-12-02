@@ -1,6 +1,6 @@
 //go:build windows
 
-package main
+package shell
 
 import (
 	"os"
@@ -11,6 +11,8 @@ import (
 	"syscall"
 	"time"
 	"unsafe"
+
+	"proprius/internal/win32"
 )
 
 const (
@@ -31,10 +33,10 @@ func windowText(proc *syscall.LazyProc, hwnd uintptr) string {
 }
 
 func findWindowProc(hwnd, _ uintptr) uintptr {
-	if v, _, _ := procIsWindowVisible.Call(hwnd); v == 0 {
+	if v, _, _ := win32.ProcIsWindowVisible.Call(hwnd); v == 0 {
 		return 1
 	}
-	if windowText(procGetClassNameW, hwnd) == browserClass && windowText(procGetWindowTextW, hwnd) == windowTitle {
+	if windowText(win32.ProcGetClassNameW, hwnd) == browserClass && windowText(win32.ProcGetWindowTextW, hwnd) == windowTitle {
 		foundWindows = append(foundWindows, hwnd)
 	}
 	return 1
@@ -44,7 +46,7 @@ func appWindows() []uintptr {
 	findMu.Lock()
 	defer findMu.Unlock()
 	foundWindows = nil
-	procEnumWindows.Call(findWindowCB, 0)
+	win32.ProcEnumWindows.Call(findWindowCB, 0)
 	return append([]uintptr(nil), foundWindows...)
 }
 
@@ -53,10 +55,10 @@ func focusExisting() bool {
 	if len(ws) == 0 {
 		return false
 	}
-	if iconic, _, _ := procIsIconic.Call(ws[0]); iconic != 0 {
-		procShowWindow.Call(ws[0], swRestore)
+	if iconic, _, _ := win32.ProcIsIconic.Call(ws[0]); iconic != 0 {
+		win32.ProcShowWindow.Call(ws[0], win32.SwRestore)
 	}
-	procSetForegroundWindow.Call(ws[0])
+	win32.ProcSetForegroundWindow.Call(ws[0])
 	return true
 }
 
@@ -89,7 +91,7 @@ func quoteArg(s string) string {
 	return `"` + strings.ReplaceAll(s, `"`, `\"`) + `"`
 }
 
-func openWindow(root, url string) {
+func OpenWindow(root, url string) {
 	if focusExisting() {
 		return
 	}
@@ -120,64 +122,64 @@ func openWindow(root, url string) {
 }
 
 func runUnelevated(cmdline string) bool {
-	shell, _, _ := procGetShellWindow.Call()
+	shell, _, _ := win32.ProcGetShellWindow.Call()
 	if shell == 0 {
 		return false
 	}
 	var pid uint32
-	procGetWindowThreadProcessId.Call(shell, ptrOf(&pid))
-	proc, _, _ := procOpenProcess.Call(processQueryLimitedInfo, 0, uintptr(pid))
+	win32.ProcGetWindowThreadProcessId.Call(shell, win32.PtrOf(&pid))
+	proc, _, _ := win32.ProcOpenProcess.Call(win32.ProcessQueryLimitedInfo, 0, uintptr(pid))
 	if proc == 0 {
 		return false
 	}
-	defer procCloseHandle.Call(proc)
+	defer win32.ProcCloseHandle.Call(proc)
 	var tok uintptr
-	if r, _, _ := procOpenProcessToken.Call(proc, tokenDuplicate, ptrOf(&tok)); r == 0 {
+	if r, _, _ := win32.ProcOpenProcessToken.Call(proc, win32.TokenDuplicate, win32.PtrOf(&tok)); r == 0 {
 		return false
 	}
-	defer procCloseHandle.Call(tok)
+	defer win32.ProcCloseHandle.Call(tok)
 	var primary uintptr
-	access := uintptr(tokenQuery | tokenAssignPrimary | tokenDuplicate | tokenAdjustDefault | tokenAdjustSessionID)
-	if r, _, _ := procDuplicateTokenEx.Call(tok, access, 0, securityImpersonation, tokenPrimary, ptrOf(&primary)); r == 0 {
+	access := uintptr(win32.TokenQuery | win32.TokenAssignPrimary | win32.TokenDuplicate | win32.TokenAdjustDefault | win32.TokenAdjustSessionID)
+	if r, _, _ := win32.ProcDuplicateTokenEx.Call(tok, access, 0, win32.SecurityImpersonation, win32.TokenPrimary, win32.PtrOf(&primary)); r == 0 {
 		return false
 	}
-	defer procCloseHandle.Call(primary)
+	defer win32.ProcCloseHandle.Call(primary)
 	si := startupInfoW{}
 	si.cb = uint32(unsafe.Sizeof(si))
 	var pi processInformation
 	cl, _ := syscall.UTF16FromString(cmdline)
-	r, _, _ := procCreateProcessWithTokenW.Call(primary, 0, 0, ptrOf(&cl[0]), createUnicodeEnvironment, 0, 0, ptrOf(&si), ptrOf(&pi))
+	r, _, _ := win32.ProcCreateProcessWithTokenW.Call(primary, 0, 0, win32.PtrOf(&cl[0]), win32.CreateUnicodeEnvironment, 0, 0, win32.PtrOf(&si), win32.PtrOf(&pi))
 	if r == 0 {
 		return false
 	}
-	procCloseHandle.Call(pi.thread)
-	procCloseHandle.Call(pi.process)
+	win32.ProcCloseHandle.Call(pi.thread)
+	win32.ProcCloseHandle.Call(pi.process)
 	return true
 }
 
 func appIcon(w, h int32) uintptr {
-	ic, _, _ := procLoadImageW.Call(moduleHandle(), 1, imageIcon, uintptr(w), uintptr(h), lrShared)
+	ic, _, _ := win32.ProcLoadImageW.Call(win32.ModuleHandle(), 1, win32.ImageIcon, uintptr(w), uintptr(h), win32.LrShared)
 	return ic
 }
 
 func fixWindowIcons() {
-	big := appIcon(metric(smCxIcon), metric(smCyIcon))
-	small := appIcon(metric(smCxSmIcon), metric(smCySmIcon))
+	big := appIcon(win32.Metric(win32.SmCxIcon), win32.Metric(win32.SmCyIcon))
+	small := appIcon(win32.Metric(win32.SmCxSmIcon), win32.Metric(win32.SmCySmIcon))
 	if big == 0 {
 		return
 	}
 	for i := 0; i < 60; i++ {
 		for _, hwnd := range appWindows() {
-			if cur, _, _ := procSendMessageW.Call(hwnd, wmGetIcon, iconBig, 0); cur != big {
-				procSendMessageW.Call(hwnd, wmSetIcon, iconBig, big)
-				procSendMessageW.Call(hwnd, wmSetIcon, iconSmall, small)
+			if cur, _, _ := win32.ProcSendMessageW.Call(hwnd, win32.WmGetIcon, win32.IconBig, 0); cur != big {
+				win32.ProcSendMessageW.Call(hwnd, win32.WmSetIcon, win32.IconBig, big)
+				win32.ProcSendMessageW.Call(hwnd, win32.WmSetIcon, win32.IconSmall, small)
 			}
 		}
 		time.Sleep(500 * time.Millisecond)
 	}
 }
 
-func fatal(msg string) {
-	procMessageBoxW.Call(0, ptrOf(utf16Ptr(msg)), ptrOf(utf16Ptr("Proprius")), 0x10)
+func Fatal(msg string) {
+	win32.ProcMessageBoxW.Call(0, win32.PtrOf(win32.Utf16Ptr(msg)), win32.PtrOf(win32.Utf16Ptr("Proprius")), 0x10)
 	os.Exit(1)
 }

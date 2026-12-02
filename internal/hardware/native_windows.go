@@ -1,6 +1,6 @@
 //go:build windows
 
-package main
+package hardware
 
 import (
 	"fmt"
@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"unsafe"
+
+	"proprius/internal/win32"
 )
 
 const (
@@ -44,7 +46,7 @@ func kmtQuery(h uint32, typ uint32, buf []byte) bool {
 		size    uint32
 		_       uint32
 	}{h, typ, uintptr(unsafe.Pointer(&buf[0])), uint32(len(buf)), 0}
-	r, _, _ := procD3DKMTQueryAdapterInfo.Call(ptrOf(&q))
+	r, _, _ := win32.ProcD3DKMTQueryAdapterInfo.Call(win32.PtrOf(&q))
 	return r == 0
 }
 
@@ -54,21 +56,21 @@ func enumAdapters() []kmtAdapter {
 		_        uint32
 		adapters uintptr
 	}
-	if r, _, _ := procD3DKMTEnumAdapters2.Call(ptrOf(&req)); r != 0 || req.count == 0 {
+	if r, _, _ := win32.ProcD3DKMTEnumAdapters2.Call(win32.PtrOf(&req)); r != 0 || req.count == 0 {
 		return nil
 	}
 	buf := make([]byte, 20*int(req.count))
 	req.adapters = uintptr(unsafe.Pointer(&buf[0]))
-	if r, _, _ := procD3DKMTEnumAdapters2.Call(ptrOf(&req)); r != 0 {
+	if r, _, _ := win32.ProcD3DKMTEnumAdapters2.Call(win32.PtrOf(&req)); r != 0 {
 		return nil
 	}
 	var out []kmtAdapter
 	for i := 0; i < int(req.count); i++ {
 		e := buf[i*20:]
-		a := kmtAdapter{handle: le32(e, 0), luid: fmt.Sprintf("luid_0x%08X_0x%08X", le32(e, 8), le32(e, 4))}
+		a := kmtAdapter{handle: win32.Le32(e, 0), luid: fmt.Sprintf("luid_0x%08X_0x%08X", win32.Le32(e, 8), win32.Le32(e, 4))}
 		t := make([]byte, 8)
 		if kmtQuery(a.handle, kmtAdapterType, t) {
-			flags := le32(t, 0)
+			flags := win32.Le32(t, 0)
 			if flags&4 != 0 || flags&1 == 0 {
 				continue
 			}
@@ -83,17 +85,17 @@ func adapterDetails(a kmtAdapter) Adapter {
 	ad := Adapter{LUID: a.luid}
 	reg := make([]byte, 2080)
 	if kmtQuery(a.handle, kmtAdapterRegistryInfo, reg) {
-		ad.Name = strings.TrimSpace(utf16At(reg, 0, 260))
+		ad.Name = strings.TrimSpace(win32.Utf16At(reg, 0, 260))
 	}
 	seg := make([]byte, 24)
 	if kmtQuery(a.handle, kmtSegmentSize, seg) {
-		ad.Dedicated = le64(seg, 0)
-		ad.Shared = le64(seg, 16)
+		ad.Dedicated = win32.Le64(seg, 0)
+		ad.Shared = win32.Le64(seg, 16)
 	}
 	caps := make([]byte, 40)
 	if kmtQuery(a.handle, kmtAdapterPerfDataCaps, caps) {
-		ad.MaxFanRPM = le32(caps, 24)
-		ad.TempMax = float64(le32(caps, 28)) / 10
+		ad.MaxFanRPM = win32.Le32(caps, 24)
+		ad.TempMax = float64(win32.Le32(caps, 28)) / 10
 	}
 	if a.integrated && ad.Dedicated > 512<<20 {
 		ad.Dedicated = 0
@@ -109,10 +111,10 @@ func adapterPerf(h uint32) gpuPerf {
 	var p gpuPerf
 	b := make([]byte, 64)
 	if kmtQuery(h, kmtAdapterPerfData, b) {
-		p.memMHz = float64(le64(b, 8)) / 1e6
-		p.fan = float64(le32(b, 48))
-		p.power = float64(le32(b, 52)) / 10
-		p.temp = float64(le32(b, 56)) / 10
+		p.memMHz = float64(win32.Le64(b, 8)) / 1e6
+		p.fan = float64(win32.Le32(b, 48))
+		p.power = float64(win32.Le32(b, 52)) / 10
+		p.temp = float64(win32.Le32(b, 56)) / 10
 	}
 	for node := uint32(0); node < 8; node++ {
 		n := make([]byte, 56)
@@ -120,7 +122,7 @@ func adapterPerf(h uint32) gpuPerf {
 		if !kmtQuery(h, kmtNodePerfData, n) {
 			break
 		}
-		if f := float64(le64(n, 8)) / 1e6; f > p.coreMHz {
+		if f := float64(win32.Le64(n, 8)) / 1e6; f > p.coreMHz {
 			p.coreMHz = f
 		}
 	}
@@ -129,12 +131,12 @@ func adapterPerf(h uint32) gpuPerf {
 
 func topology() Topology {
 	var size uint32
-	procGetLogicalProcessorInformationEx.Call(0xFFFF, 0, ptrOf(&size))
+	win32.ProcGetLogicalProcessorInformationEx.Call(0xFFFF, 0, win32.PtrOf(&size))
 	if size == 0 {
 		return Topology{}
 	}
 	buf := make([]byte, size)
-	if r, _, _ := procGetLogicalProcessorInformationEx.Call(0xFFFF, uintptr(unsafe.Pointer(&buf[0])), ptrOf(&size)); r == 0 {
+	if r, _, _ := win32.ProcGetLogicalProcessorInformationEx.Call(0xFFFF, uintptr(unsafe.Pointer(&buf[0])), win32.PtrOf(&size)); r == 0 {
 		return Topology{}
 	}
 	var t Topology
@@ -146,7 +148,7 @@ func topology() Topology {
 	}
 	caches := map[cacheKey]*Cache{}
 	for off := 0; off+8 <= int(size); {
-		rel, n := le32(buf, off), int(le32(buf, off+4))
+		rel, n := win32.Le32(buf, off), int(win32.Le32(buf, off+4))
 		if n == 0 {
 			break
 		}
@@ -155,11 +157,11 @@ func topology() Topology {
 			t.Cores++
 			classes[buf[off+9]]++
 			if off+40 <= int(size) {
-				t.Threads += bits.OnesCount64(le64(buf, off+32))
+				t.Threads += bits.OnesCount64(win32.Le64(buf, off+32))
 			}
 		case 2:
-			kind := [...]string{"Unificado", "Instruções", "Dados", "Trace"}[min(le32(buf, off+16), 3)]
-			k := cacheKey{int(buf[off+8]), kind, uint64(le32(buf, off+12))}
+			kind := [...]string{"Unificado", "Instruções", "Dados", "Trace"}[min(win32.Le32(buf, off+16), 3)]
+			k := cacheKey{int(buf[off+8]), kind, uint64(win32.Le32(buf, off+12))}
 			c := caches[k]
 			if c == nil {
 				c = &Cache{Level: k.level, Kind: kind, Size: k.size, Ways: int(buf[off+9]), Line: int(uint16(buf[off+10]) | uint16(buf[off+11])<<8)}
@@ -197,7 +199,7 @@ func topology() Topology {
 
 func baseMHz() int {
 	var v, size uint32 = 0, 4
-	r, _, _ := procRegGetValueW.Call(hkeyLocalMachine, ptrOf(utf16Ptr(`HARDWARE\DESCRIPTION\System\CentralProcessor\0`)), ptrOf(utf16Ptr("~MHz")), rrfRtRegDword, 0, ptrOf(&v), ptrOf(&size))
+	r, _, _ := win32.ProcRegGetValueW.Call(win32.HkeyLocalMachine, win32.PtrOf(win32.Utf16Ptr(`HARDWARE\DESCRIPTION\System\CentralProcessor\0`)), win32.PtrOf(win32.Utf16Ptr("~MHz")), win32.RrfRtRegDword, 0, win32.PtrOf(&v), win32.PtrOf(&size))
 	if r != 0 {
 		return 0
 	}
@@ -210,25 +212,25 @@ func displays() []Display {
 		ad := make([]byte, 840)
 		ad[0] = 0x48
 		ad[1] = 0x03
-		if r, _, _ := procEnumDisplayDevicesW.Call(0, i, uintptr(unsafe.Pointer(&ad[0])), 0); r == 0 {
+		if r, _, _ := win32.ProcEnumDisplayDevicesW.Call(0, i, uintptr(unsafe.Pointer(&ad[0])), 0); r == 0 {
 			break
 		}
-		state := le32(ad, 324)
+		state := win32.Le32(ad, 324)
 		if state&1 == 0 {
 			continue
 		}
-		device := utf16At(ad, 4, 32)
-		d := Display{Device: device, Adapter: utf16At(ad, 68, 128), Primary: state&4 != 0}
+		device := win32.Utf16At(ad, 4, 32)
+		d := Display{Device: device, Adapter: win32.Utf16At(ad, 68, 128), Primary: state&4 != 0}
 		dm := make([]byte, 220)
 		dm[68] = 220
-		if r, _, _ := procEnumDisplaySettingsW.Call(ptrOf(utf16Ptr(device)), 0xFFFFFFFF, uintptr(unsafe.Pointer(&dm[0]))); r != 0 {
-			d.Bits, d.Width, d.Height, d.Refresh = int(le32(dm, 168)), int(le32(dm, 172)), int(le32(dm, 176)), int(le32(dm, 184))
+		if r, _, _ := win32.ProcEnumDisplaySettingsW.Call(win32.PtrOf(win32.Utf16Ptr(device)), 0xFFFFFFFF, uintptr(unsafe.Pointer(&dm[0]))); r != 0 {
+			d.Bits, d.Width, d.Height, d.Refresh = int(win32.Le32(dm, 168)), int(win32.Le32(dm, 172)), int(win32.Le32(dm, 176)), int(win32.Le32(dm, 184))
 		}
 		mon := make([]byte, 840)
 		mon[0] = 0x48
 		mon[1] = 0x03
-		if r, _, _ := procEnumDisplayDevicesW.Call(ptrOf(utf16Ptr(device)), 0, uintptr(unsafe.Pointer(&mon[0])), 0); r != 0 {
-			d.HWID = hwidOf(utf16At(mon, 328, 128))
+		if r, _, _ := win32.ProcEnumDisplayDevicesW.Call(win32.PtrOf(win32.Utf16Ptr(device)), 0, uintptr(unsafe.Pointer(&mon[0])), 0); r != 0 {
+			d.HWID = hwidOf(win32.Utf16At(mon, 328, 128))
 		}
 		out = append(out, d)
 	}
@@ -241,8 +243,8 @@ func totalMemory() uint64 {
 }
 
 func collectNative() nativeInventory {
-	procSetProcessDpiAwarenessContext.Call(^uintptr(3))
-	n := nativeInventory{Admin: isAdmin(), CPUID: readCPUID(), Topology: topology(), BaseMHz: baseMHz(), TotalMemory: totalMemory(), Displays: displays()}
+	win32.ProcSetProcessDpiAwarenessContext.Call(^uintptr(3))
+	n := nativeInventory{Admin: win32.IsAdmin(), CPUID: readCPUID(), Topology: topology(), BaseMHz: baseMHz(), TotalMemory: totalMemory(), Displays: displays()}
 	for _, a := range adapters() {
 		n.Adapters = append(n.Adapters, adapterDetails(a))
 	}

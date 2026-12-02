@@ -1,6 +1,6 @@
 //go:build windows
 
-package main
+package hardware
 
 import (
 	"sort"
@@ -9,6 +9,8 @@ import (
 	"syscall"
 	"time"
 	"unsafe"
+
+	"proprius/internal/win32"
 )
 
 const (
@@ -25,25 +27,25 @@ type pdhQuery struct {
 
 func newPdhQuery(paths map[string][]string) *pdhQuery {
 	q := &pdhQuery{counters: map[string]uintptr{}}
-	if r, _, _ := procPdhOpenQueryW.Call(0, 0, ptrOf(&q.handle)); r != 0 {
+	if r, _, _ := win32.ProcPdhOpenQueryW.Call(0, 0, win32.PtrOf(&q.handle)); r != 0 {
 		return q
 	}
 	for key, candidates := range paths {
 		for _, p := range candidates {
 			var c uintptr
-			if r, _, _ := procPdhAddEnglishCounterW.Call(q.handle, ptrOf(utf16Ptr(p)), 0, ptrOf(&c)); r == 0 {
+			if r, _, _ := win32.ProcPdhAddEnglishCounterW.Call(q.handle, win32.PtrOf(win32.Utf16Ptr(p)), 0, win32.PtrOf(&c)); r == 0 {
 				q.counters[key] = c
 				break
 			}
 		}
 	}
-	procPdhCollectQueryData.Call(q.handle)
+	win32.ProcPdhCollectQueryData.Call(q.handle)
 	return q
 }
 
 func (q *pdhQuery) collect() {
 	if q.handle != 0 {
-		procPdhCollectQueryData.Call(q.handle)
+		win32.ProcPdhCollectQueryData.Call(q.handle)
 	}
 }
 
@@ -54,18 +56,18 @@ func (q *pdhQuery) values(key string) map[string]float64 {
 		return out
 	}
 	var size, count uint32
-	r, _, _ := procPdhGetFormattedCounterArrayW.Call(c, pdhFmtDouble|pdhFmtNoCap, ptrOf(&size), ptrOf(&count), 0)
+	r, _, _ := win32.ProcPdhGetFormattedCounterArrayW.Call(c, pdhFmtDouble|pdhFmtNoCap, win32.PtrOf(&size), win32.PtrOf(&count), 0)
 	if uint32(r) != pdhMoreData || size == 0 {
 		return out
 	}
 	buf := make([]byte, size)
-	r, _, _ = procPdhGetFormattedCounterArrayW.Call(c, pdhFmtDouble|pdhFmtNoCap, ptrOf(&size), ptrOf(&count), uintptr(unsafe.Pointer(&buf[0])))
+	r, _, _ = win32.ProcPdhGetFormattedCounterArrayW.Call(c, pdhFmtDouble|pdhFmtNoCap, win32.PtrOf(&size), win32.PtrOf(&count), uintptr(unsafe.Pointer(&buf[0])))
 	if r != 0 {
 		return out
 	}
 	for i := 0; i < int(count); i++ {
 		item := buf[i*pdhItemSize:]
-		if le32(item, 8) > 1 {
+		if win32.Le32(item, 8) > 1 {
 			continue
 		}
 		name := syscall.UTF16ToString(unsafe.Slice(*(**uint16)(unsafe.Pointer(&item[0])), 512))
@@ -87,7 +89,7 @@ func memoryStatus() memStatus {
 		virtAvail, extended                           uint64
 	}
 	m.length = uint32(unsafe.Sizeof(m))
-	procGlobalMemoryStatusEx.Call(ptrOf(&m))
+	win32.ProcGlobalMemoryStatusEx.Call(win32.PtrOf(&m))
 	return memStatus{load: m.load, total: m.total, avail: m.avail, commitLimit: m.pageTotal, commitFree: m.pageAvail}
 }
 
@@ -120,10 +122,10 @@ func newSampler() *sampler {
 	})}
 }
 
-func (s *sampler) sample() Live {
+func (s *sampler) sample(nets []NetInfo) Live {
 	s.q.collect()
 	l := Live{T: time.Now().Unix(), GPUs: []GPULive{}, Disks: []DiskLive{}, Nets: []NetLive{}}
-	up, _, _ := procGetTickCount64.Call()
+	up, _, _ := win32.ProcGetTickCount64.Call()
 	l.Uptime = int64(up / 1000)
 
 	type core struct {
@@ -160,7 +162,7 @@ func (s *sampler) sample() Live {
 	l.Memory = MemLive{Total: m.total, Available: m.avail, Used: m.total - m.avail, CommitLimit: m.commitLimit, CommitUsed: m.commitLimit - m.commitFree, Load: float64(m.load)}
 	var pi perfInfo
 	pi.cb = uint32(unsafe.Sizeof(pi))
-	if r, _, _ := procK32GetPerformanceInfo.Call(ptrOf(&pi), uintptr(pi.cb)); r != 0 {
+	if r, _, _ := win32.ProcK32GetPerformanceInfo.Call(win32.PtrOf(&pi), uintptr(pi.cb)); r != 0 {
 		l.Memory.Cached = uint64(pi.systemCache) * uint64(pi.pageSize)
 		l.Processes, l.Threads, l.Handles = int(pi.processes), int(pi.threads), int(pi.handles)
 	}
@@ -225,7 +227,6 @@ func (s *sampler) sample() Live {
 	sort.Slice(l.Disks, func(i, j int) bool { return l.Disks[i].Number < l.Disks[j].Number })
 
 	tx := s.q.values("ntx")
-	nets := monitor.Inventory().Networks
 	for name, rx := range s.q.values("nrx") {
 		label := ""
 		for _, n := range nets {
@@ -242,7 +243,7 @@ func (s *sampler) sample() Live {
 		ac, flag, percent, status byte
 		life, full                uint32
 	}
-	if r, _, _ := procGetSystemPowerStatus.Call(ptrOf(&ps)); r != 0 && ps.flag != 128 && ps.flag != 255 && ps.percent != 255 {
+	if r, _, _ := win32.ProcGetSystemPowerStatus.Call(win32.PtrOf(&ps)); r != 0 && ps.flag != 128 && ps.flag != 255 && ps.percent != 255 {
 		b := &BatteryLive{Percent: float64(ps.percent), AC: ps.ac == 1, Charging: ps.flag&8 != 0, TimeLeft: -1}
 		if ps.life != 0xFFFFFFFF {
 			b.TimeLeft = int64(ps.life)

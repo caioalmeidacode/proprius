@@ -1,6 +1,6 @@
 //go:build windows
 
-package main
+package hardware
 
 import (
 	"bufio"
@@ -16,6 +16,9 @@ import (
 	"syscall"
 	"time"
 	"unicode/utf16"
+
+	"proprius/internal/win32"
+	"proprius/scripts"
 )
 
 var helpers struct {
@@ -25,7 +28,7 @@ var helpers struct {
 }
 
 func hideWindow(cmd *exec.Cmd) {
-	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: createNoWindow}
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: win32.CreateNoWindow}
 }
 
 func powershell(ctx context.Context, script string) *exec.Cmd {
@@ -46,7 +49,7 @@ func powershell(ctx context.Context, script string) *exec.Cmd {
 func runInventoryScript() (rawInventory, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	out, err := powershell(ctx, inventoryScript).Output()
+	out, err := powershell(ctx, scripts.Inventory).Output()
 	var raw rawInventory
 	if len(out) == 0 {
 		if err == nil {
@@ -61,7 +64,7 @@ func runInventoryScript() (rawInventory, error) {
 }
 
 func runSlowSensors(set func(slowSensors)) {
-	script := "$parentPid = " + strconv.Itoa(os.Getpid()) + "\n" + sensorsScript
+	script := "$parentPid = " + strconv.Itoa(os.Getpid()) + "\n" + scripts.Sensors
 	for {
 		helpers.Lock()
 		if helpers.stopped {
@@ -122,7 +125,7 @@ func runNvidia(set func([]NvidiaGPU)) {
 	}
 }
 
-func stopHelpers() {
+func StopHelpers() {
 	helpers.Lock()
 	defer helpers.Unlock()
 	helpers.stopped = true

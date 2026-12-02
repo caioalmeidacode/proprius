@@ -35,7 +35,7 @@ build.bat
 sh build.sh
 ```
 
-Output: `dist/Proprius.exe`. Windows resources (icon, version info, manifest with `requireAdministrator` and per-monitor DPI awareness) live in `rsrc_windows_amd64.syso`; regenerate with:
+Output: `dist/Proprius.exe`. Windows resources (icon, version info, manifest with `requireAdministrator` and per-monitor DPI awareness) live in `cmd/proprius/rsrc_windows_amd64.syso`; regenerate with:
 
 ```
 go run tools/winres/main.go
@@ -54,13 +54,13 @@ go run tools/winres/main.go
 
 | Path | Purpose |
 | --- | --- |
-| `main.go`, `api.go`, `events.go` | Local HTTP server, API and event stream |
-| `cpu.go`, `cpuid_*.go`, `cpuid_amd64.s` | CPUID decoding |
-| `inventory.go` | Inventory model and merge of native and CIM data |
-| `monitor.go`, `helpers.go` | Live sampling, sensor selection and parsers |
+| `cmd/proprius/` | Entry point: flags, wiring, window lifetime; Windows resources (`rsrc_windows_amd64.syso`) |
+| `internal/api/` | HTTP routes and the event stream |
+| `internal/hardware/` | CPUID decoding, inventory model, native and CIM collection, live sampling, sensors and parsers; `*_windows.go` for PDH, D3DKMT, topology and displays, `platform_other.go` for tests on other systems |
+| `internal/server/` | Local listener, JSON responses and the event hub |
+| `internal/shell/` | Data folder, app window, unelevated launch, icon and dialogs |
+| `internal/win32/` | Windows API bindings shared by the packages above |
 | `scripts/` | Embedded PowerShell for CIM inventory and slow sensors |
-| `*_windows.go` | PDH, D3DKMT, topology, displays, helpers and window |
-| `platform_other.go` | Stubs for tests on other systems |
 | `web/` | Embedded interface |
 | `assets/` | Icon sources |
 | `tools/winres/` | Windows resource generator |

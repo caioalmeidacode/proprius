@@ -1,4 +1,4 @@
-package main
+package hardware
 
 import (
 	"math"
@@ -179,9 +179,17 @@ type Monitor struct {
 	slowDisks map[int]slowDisk
 	nvidia    []NvidiaGPU
 	live      Live
+	events    publisher
 }
 
-var monitor = &Monitor{slowDisks: map[int]slowDisk{}}
+type publisher interface {
+	Emit(typ string, data any)
+	Count() int
+}
+
+func NewMonitor(events publisher) *Monitor {
+	return &Monitor{slowDisks: map[int]slowDisk{}, events: events}
+}
 
 func (m *Monitor) Inventory() Inventory {
 	m.mu.Lock()
@@ -215,7 +223,7 @@ func (m *Monitor) setNvidia(g []NvidiaGPU) {
 	m.mu.Unlock()
 }
 
-func (m *Monitor) loadInventory() {
+func (m *Monitor) LoadInventory() {
 	native := collectNative()
 	raw, err := runInventoryScript()
 	inv := buildInventory(raw, native)
@@ -225,24 +233,24 @@ func (m *Monitor) loadInventory() {
 	m.mu.Lock()
 	m.inv = inv
 	m.mu.Unlock()
-	hub.Emit("inventory", inv)
+	m.events.Emit("inventory", inv)
 }
 
-func (m *Monitor) run() {
-	go m.loadInventory()
+func (m *Monitor) Run() {
+	go m.LoadInventory()
 	go runSlowSensors(m.setSlow)
 	go runNvidia(m.setNvidia)
 	s := newSampler()
 	t := time.NewTicker(time.Second)
 	defer t.Stop()
 	for range t.C {
-		live := s.sample()
+		live := s.sample(m.Inventory().Networks)
 		m.mu.Lock()
 		m.enrich(&live)
 		m.live = live
 		m.mu.Unlock()
-		if hub.Count() > 0 {
-			hub.Emit("live", live)
+		if m.events.Count() > 0 {
+			m.events.Emit("live", live)
 		}
 	}
 }
