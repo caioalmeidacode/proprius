@@ -20,8 +20,6 @@ import (
 	"proprius/web"
 )
 
-const appVersion = "1.0.0-alpha.1"
-
 func main() {
 	noWindow := flag.Bool("no-window", false, "serve the interface without opening a window")
 	flag.Parse()
@@ -49,7 +47,7 @@ func main() {
 	mux := http.NewServeMux()
 	events := server.NewHub()
 	monitor := hardware.NewMonitor(events)
-	api.Register(mux, token, appVersion, monitor, events)
+	api.Register(mux, token, monitor, events)
 	files := http.FileServer(http.FS(web.Files))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, ".woff2") {

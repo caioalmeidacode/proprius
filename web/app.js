@@ -17,7 +17,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-const S = { inv: null, live: null, route: localStorage.getItem("pr_route") || "overview", hist: {}, version: "" };
+const S = { inv: null, live: null, route: localStorage.getItem("pr_route") || "overview", hist: {} };
 const HIST = 90;
 let BINDS = [];
 
@@ -204,13 +204,12 @@ function renderSidebar() {
   const sb = $("#sidebar");
   if (!$(".brand", sb)) {
     sb.innerHTML = `
-      <div class="brand"><canvas id="logo"></canvas><div><div class="word">Proprius</div><div class="ver mono" id="ver"></div></div></div>
+      <div class="brand"><canvas id="logo"></canvas><div class="word">Proprius</div></div>
       <div class="nav-label">Peças</div>
       <nav class="nav" id="nav"></nav>
       <div class="side-bottom" id="sb-stats"></div>`;
     Chip.attach($("#logo"), { line: 1, scale: 2.2 });
   }
-  $("#ver").textContent = S.version ? "v" + S.version : "";
   $("#nav").innerHTML = routes().map(r => `<button class="nav-item ${S.route === r.id ? "active" : ""}" data-go="${r.id}">
       <span data-hw-bind="${esc(r.bind)}" style="display:contents">${HW.svg(r.kind)}</span><span>${esc(r.label)}</span>
       ${r.val ? `<span class="nv">${bindText(r.val)}</span>` : r.cnt > 1 ? `<span class="cnt">${r.cnt}</span>` : ""}</button>`).join("");
@@ -588,8 +587,7 @@ function connect() {
   const es = new EventSource("/api/events?t=" + encodeURIComponent(TOKEN));
   es.onmessage = e => {
     const ev = JSON.parse(e.data);
-    if (ev.type === "hello") { S.version = ev.data.version; $("#ver") && ($("#ver").textContent = "v" + S.version); }
-    else if (ev.type === "inventory") { S.inv = ev.data; render(); }
+    if (ev.type === "inventory") { S.inv = ev.data; render(); }
     else if (ev.type === "live") onLive(ev.data);
   };
 }

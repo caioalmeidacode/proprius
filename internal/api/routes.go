@@ -10,7 +10,7 @@ import (
 	"proprius/internal/server"
 )
 
-func Register(mux *http.ServeMux, token, version string, monitor *hardware.Monitor, events *server.Hub) {
+func Register(mux *http.ServeMux, token string, monitor *hardware.Monitor, events *server.Hub) {
 	auth := func(h http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			if r.Header.Get("X-Proprius") != token && r.URL.Query().Get("t") != token {
@@ -22,7 +22,7 @@ func Register(mux *http.ServeMux, token, version string, monitor *hardware.Monit
 	}
 
 	mux.HandleFunc("GET /api/ping", func(w http.ResponseWriter, r *http.Request) {
-		server.WriteJSON(w, map[string]string{"app": "proprius", "version": version})
+		server.WriteJSON(w, map[string]string{"app": "proprius"})
 	})
 
 	mux.HandleFunc("GET /api/inventory", auth(func(w http.ResponseWriter, r *http.Request) {
@@ -49,7 +49,6 @@ func Register(mux *http.ServeMux, token, version string, monitor *hardware.Monit
 			fmt.Fprintf(w, "data: %s\n\n", b)
 			fl.Flush()
 		}
-		send("hello", map[string]string{"version": version})
 		if inv := monitor.Inventory(); inv.Ready {
 			send("inventory", inv)
 		}
