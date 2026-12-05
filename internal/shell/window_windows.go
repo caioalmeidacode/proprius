@@ -118,7 +118,7 @@ func OpenWindow(root, url string) {
 	if !runUnelevated(strings.Join(quoted, " ")) {
 		exec.Command(browser, args[1:]...).Start()
 	}
-	go fixWindowIcons()
+	startWindowWatch()
 }
 
 func runUnelevated(cmdline string) bool {
@@ -162,20 +162,34 @@ func appIcon(w, h int32) uintptr {
 	return ic
 }
 
+var windowWatch sync.Once
+
+func startWindowWatch() {
+	windowWatch.Do(func() {
+		adoptAppID()
+		go fixWindowIcons()
+	})
+}
+
 func fixWindowIcons() {
 	big := appIcon(win32.Metric(win32.SmCxIcon), win32.Metric(win32.SmCyIcon))
 	small := appIcon(win32.Metric(win32.SmCxSmIcon), win32.Metric(win32.SmCySmIcon))
-	if big == 0 {
-		return
-	}
-	for i := 0; i < 60; i++ {
+	for i := 0; ; i++ {
 		for _, hwnd := range appWindows() {
+			tagWindow(hwnd)
+			if big == 0 {
+				continue
+			}
 			if cur, _, _ := win32.ProcSendMessageW.Call(hwnd, win32.WmGetIcon, win32.IconBig, 0); cur != big {
 				win32.ProcSendMessageW.Call(hwnd, win32.WmSetIcon, win32.IconBig, big)
 				win32.ProcSendMessageW.Call(hwnd, win32.WmSetIcon, win32.IconSmall, small)
 			}
 		}
-		time.Sleep(500 * time.Millisecond)
+		if i < 100 {
+			time.Sleep(50 * time.Millisecond)
+		} else {
+			time.Sleep(time.Second)
+		}
 	}
 }
 
