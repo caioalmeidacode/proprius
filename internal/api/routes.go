@@ -7,11 +7,12 @@ import (
 	"time"
 
 	"proprius/internal/computer"
+	"proprius/internal/fan"
 	"proprius/internal/hardware"
 	"proprius/internal/server"
 )
 
-func Register(mux *http.ServeMux, token string, monitor *hardware.Monitor, events *server.Hub) {
+func Register(mux *http.ServeMux, token string, monitor *hardware.Monitor, events *server.Hub, fans fan.Service) {
 	auth := func(h http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			if r.Header.Get("X-Proprius") != token && r.URL.Query().Get("t") != token {
@@ -61,6 +62,29 @@ func Register(mux *http.ServeMux, token string, monitor *hardware.Monitor, event
 			return
 		}
 		server.WriteJSON(w, map[string]bool{"ok": true})
+	}))
+
+	mux.HandleFunc("GET /api/fan", auth(func(w http.ResponseWriter, r *http.Request) {
+		server.WriteJSON(w, fans.Status())
+	}))
+
+	mux.HandleFunc("POST /api/fan", auth(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Enabled bool `json:"enabled"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
+			server.WriteError(w, 400, "pedido inválido")
+			return
+		}
+		st, err := fans.SetEnabled(req.Enabled)
+		res := struct {
+			fan.Status
+			Warning string `json:"warning,omitempty"`
+		}{Status: st}
+		if err != nil {
+			res.Warning = err.Error()
+		}
+		server.WriteJSON(w, res)
 	}))
 
 	mux.HandleFunc("GET /api/events", auth(func(w http.ResponseWriter, r *http.Request) {

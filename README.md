@@ -22,6 +22,30 @@ Graphics lists render adapters only: software adapters such as the Microsoft Bas
 
 *Renomear* on the overview sets the machine name with `SetComputerNameExW(ComputerNamePhysicalDnsHostname)`: up to 15 letters, digits or hyphens, not only digits, no hyphen at either end. Windows applies it at the next restart; until then the overview shows the pending name (`ComputerName` against `ActiveComputerName` in the registry) and offers *Reiniciar agora* (`shutdown /r /t 5`).
 
+## Fan control
+
+The page of an NVIDIA graphics card has *Controle da ventoinha*: Proprius takes over the card fans and keeps them on a curve with a floor, so they never stop while the card heats up. It replaces the card's zero-RPM mode, which on some cards fails to spin the fans up again.
+
+| Step | Effect |
+| --- | --- |
+| *Ativar* | Saves `enabled` in `fan.json`, starts `Proprius.exe -fan` and registers the `Proprius` scheduled task: at logon, highest privileges, no time limit |
+| `-fan` | Runs without a window, one instance per session. Every 2 seconds reads the GPU temperature through NVML and sets every fan to the curve value, within the card's minimum and maximum |
+| *Desativar* | Saves `enabled: false` and deletes the task; the running instance hands the fans back to the card's automatic control and exits |
+
+The choice lives in `%LOCALAPPDATA%\Proprius`, so each computer keeps its own. Opening Proprius with the control on renews the task (the executable may have moved) and starts `-fan` if it is not running.
+
+Default curve, edited in `fan.json` as `{"temp": °C, "pct": %}` points with rising temperature and speed:
+
+| GPU | Fans |
+| --- | --- |
+| up to 50 °C | 35% |
+| 60 °C | 45% |
+| 70 °C | 60% |
+| 78 °C | 80% |
+| 85 °C | 100% |
+
+Speed is interpolated between points. It rises at once and falls only after the temperature drops 4 °C below the point that raised it. If Proprius is closed by force, the fans stay at the last speed set. NVML is the `nvml.dll` that ships with the NVIDIA driver (520 or newer); MSI Afterburner or other fan tools should not control the same card at the same time.
+
 CPU core temperature needs a kernel driver that Windows does not ship. Proprius reads it from LibreHardwareMonitor when that app is open and falls back to ACPI thermal zones.
 
 ## Requirements
@@ -29,7 +53,7 @@ CPU core temperature needs a kernel driver that Windows does not ship. Proprius 
 | | |
 | --- | --- |
 | Build | Go 1.24+ (standard library only), amd64 |
-| Run | Windows 10 2004+ or 11, administrator rights, Microsoft Edge (Chrome or Brave as fallback) |
+| Run | Windows 10 2004+ or 11, administrator rights, Microsoft Edge (Chrome or Brave as fallback); fan control: NVIDIA driver 520+ |
 
 ## Build
 
@@ -54,6 +78,8 @@ go run tools/winres/main.go
 | Path | Content |
 | --- | --- |
 | `session.json` | Port and token of the running instance |
+| `fan.json` | Fan control: on or off, curve |
+| `fan-state.json` | Fan control: last temperature, target and fan speeds, written by `-fan` |
 | `webview/` | Interface browser profile |
 
 ## Layout
@@ -62,10 +88,11 @@ go run tools/winres/main.go
 | --- | --- |
 | `cmd/proprius/` | Entry point: flags, wiring, window lifetime; Windows resources (`rsrc_windows_amd64.syso`) |
 | `internal/api/` | HTTP routes and the event stream |
+| `internal/fan/` | Fan control: settings, curve, NVML bindings, the `-fan` loop and its status |
 | `internal/computer/` | Computer name: validation, pending name, rename and restart |
 | `internal/hardware/` | CPUID decoding, inventory model, native and CIM collection, live sampling, sensors and parsers; `*_windows.go` for PDH, D3DKMT, topology and displays, `platform_other.go` for tests on other systems |
 | `internal/server/` | Local listener, JSON responses and the event hub |
-| `internal/shell/` | Data folder, app window, unelevated launch, icon and dialogs |
+| `internal/shell/` | Data folder, app window, unelevated launch, background instance, logon task, icon and dialogs |
 | `internal/win32/` | Windows API bindings shared by the packages above |
 | `scripts/` | Embedded PowerShell for CIM inventory and slow sensors |
 | `web/` | Embedded interface |

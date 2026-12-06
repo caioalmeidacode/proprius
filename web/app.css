@@ -214,6 +214,9 @@ aside.sidebar {
 .warn-line { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; padding: 11px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.03); color: var(--fg-2); font-size: 12.5px; animation: rise .35s var(--out); }
 .warn-line svg { width: 16px; height: 16px; flex: none; }
 .warn-line b { color: var(--fg); font-weight: 500; }
+.fan-row { display: flex; gap: 18px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.fan-row p { color: var(--fg-2); font-size: 13px; line-height: 1.5; max-width: 640px; }
+.fan-row .btn { flex: none; }
 .empty-note { color: var(--fg-3); font-size: 12.5px; padding: 6px 0; }
 
 @media (max-width: 1100px) { .cols { grid-template-columns: 1fr; } }

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"proprius/internal/api"
+	"proprius/internal/fan"
 	"proprius/internal/hardware"
 	"proprius/internal/server"
 	"proprius/internal/shell"
@@ -22,10 +23,17 @@ import (
 
 func main() {
 	noWindow := flag.Bool("no-window", false, "serve the interface without opening a window")
+	fanMode := flag.Bool("fan", false, "keep the graphics card fans on the saved curve, without a window")
 	flag.Parse()
 
 	root := shell.DataRoot()
 	os.MkdirAll(root, 0o755)
+	if *fanMode {
+		if shell.Claim("fan") {
+			fan.Run(root)
+		}
+		return
+	}
 	sessionPath := filepath.Join(root, "session.json")
 
 	var prev shell.Session
@@ -47,7 +55,13 @@ func main() {
 	mux := http.NewServeMux()
 	events := server.NewHub()
 	monitor := hardware.NewMonitor(events)
-	api.Register(mux, token, monitor, events)
+	fans := fan.Service{
+		Root:    root,
+		Startup: func(on bool) error { return shell.SetStartup(on, "-fan") },
+		Spawn:   func() error { return shell.StartBackground("-fan") },
+	}
+	go fans.Resume()
+	api.Register(mux, token, monitor, events, fans)
 	files := http.FileServer(http.FS(web.Files))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, ".woff2") {

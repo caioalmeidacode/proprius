@@ -3,6 +3,7 @@
 package shell
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -20,4 +21,15 @@ func OpenWindow(root, url string) {
 func Fatal(msg string) {
 	fmt.Fprintln(os.Stderr, msg)
 	os.Exit(1)
+}
+
+func Claim(string) bool { return true }
+
+func StartBackground(...string) error { return errors.New("só existe no Windows") }
+
+func SetStartup(enabled bool, args ...string) error {
+	if enabled {
+		return errors.New("só existe no Windows")
+	}
+	return nil
 }
