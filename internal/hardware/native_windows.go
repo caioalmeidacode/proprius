@@ -68,14 +68,15 @@ func enumAdapters() []kmtAdapter {
 	for i := 0; i < int(req.count); i++ {
 		e := buf[i*20:]
 		a := kmtAdapter{handle: win32.Le32(e, 0), luid: fmt.Sprintf("luid_0x%08X_0x%08X", win32.Le32(e, 8), win32.Le32(e, 4))}
-		t := make([]byte, 8)
-		if kmtQuery(a.handle, kmtAdapterType, t) {
-			flags := win32.Le32(t, 0)
-			if flags&4 != 0 || flags&1 == 0 {
-				continue
-			}
-			a.integrated = flags&(1<<5) != 0
+		t := make([]byte, 4)
+		if !kmtQuery(a.handle, kmtAdapterType, t) {
+			continue
 		}
+		flags := win32.Le32(t, 0)
+		if flags&1 == 0 || flags&(1<<2|1<<6) != 0 {
+			continue
+		}
+		a.integrated = flags&(1<<5) != 0
 		out = append(out, a)
 	}
 	return out

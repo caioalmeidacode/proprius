@@ -470,9 +470,11 @@ func mergeGPUs(video []rawVideo, adapters []Adapter) []GPUInfo {
 				break
 			}
 		}
-		out = append(out, g)
+		if g.Name != "" {
+			out = append(out, g)
+		}
 	}
-	if len(adapters) == 0 {
+	if len(out) == 0 {
 		for _, v := range video {
 			out = append(out, GPUInfo{ID: v.PNP, Name: v.Name, Vendor: v.Vendor, Driver: v.Driver, DriverDate: v.DriverDate, PNP: v.PNP, VRAM: v.RAM})
 		}

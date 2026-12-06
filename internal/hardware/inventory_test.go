@@ -94,3 +94,10 @@ func TestEnrichPicksBestTemperatures(t *testing.T) {
 		t.Fatalf("sensors %+v", l.Sensors)
 	}
 }
+
+func TestMergeGPUsDropsUnnamedAdapters(t *testing.T) {
+	got := mergeGPUs(nil, []Adapter{{LUID: "a", Name: "NVIDIA GeForce GTX 1660", Dedicated: 6 << 30}, {LUID: "b", Shared: 16 << 30}})
+	if len(got) != 1 || got[0].ID != "a" {
+		t.Fatalf("%+v", got)
+	}
+}
