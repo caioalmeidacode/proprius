@@ -5,8 +5,10 @@ const TOKEN = qs.get("t") || sessionStorage.getItem("pr_t") || "";
 sessionStorage.setItem("pr_t", TOKEN);
 if (qs.has("t")) history.replaceState(null, "", "/");
 
-async function api(method, path) {
-  const r = await fetch(path, { method, headers: { "X-Proprius": TOKEN } });
+async function api(method, path, body) {
+  const opt = { method, headers: { "X-Proprius": TOKEN } };
+  if (body !== undefined) { opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
+  const r = await fetch(path, opt);
   let data = null;
   try { data = await r.json(); } catch { }
   if (!r.ok) throw new Error((data && data.error) || `Erro ${r.status}`);
@@ -17,9 +19,52 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-const S = { inv: null, live: null, route: localStorage.getItem("pr_route") || "overview", hist: {} };
+const S = { inv: null, live: null, pc: null, route: localStorage.getItem("pr_route") || "overview", hist: {} };
 const HIST = 90;
 let BINDS = [];
+
+function dialog(html, bind) {
+  const el = document.createElement("div");
+  el.className = "dlg-back";
+  el.innerHTML = `<div class="dlg">${html}</div>`;
+  const close = () => { el.classList.add("out"); setTimeout(() => el.remove(), 200); document.removeEventListener("keydown", onKey); };
+  const onKey = e => { if (e.key === "Escape") close(); };
+  document.addEventListener("keydown", onKey);
+  el.onmousedown = e => { if (e.target === el) close(); };
+  document.body.appendChild(el);
+  $$("[data-close]", el).forEach(b => b.onclick = close);
+  bind(el, close);
+}
+
+function renameDialog() {
+  const cur = S.pc?.pending || S.pc?.current || S.inv?.system?.computer || "";
+  dialog(`<h3>Renomear este computador</h3>
+    <div class="dlg-sub">É o nome que aparece na rede, no Nemesis e nas outras máquinas. Até 15 caracteres: letras sem acento, números e hífen. O Windows aplica o nome novo ao reiniciar.</div>
+    <input class="input" id="pc-name" maxlength="15" spellcheck="false" value="${esc(cur)}">
+    <div class="dlg-err" id="pc-err"></div>
+    <div class="dlg-acts"><button class="btn ghost" data-close>Cancelar</button><button class="btn primary" id="pc-save">${svg("check")}Renomear</button></div>`, (el, close) => {
+    const input = $("#pc-name", el), err = $("#pc-err", el), save = $("#pc-save", el);
+    input.focus(); input.select();
+    const go = async () => {
+      save.disabled = true; err.textContent = "";
+      try {
+        S.pc = await api("POST", "/api/computer/name", { name: input.value });
+        close(); render();
+        toast(S.pc.pending ? `Pronto. O computador vira ${S.pc.pending} ao reiniciar.` : "O nome não mudou.");
+      } catch (e) { err.textContent = e.message; save.disabled = false; }
+    };
+    save.onclick = go;
+    input.onkeydown = e => { if (e.key === "Enter") go(); };
+  });
+}
+
+function restartDialog() {
+  dialog(`<h3>Reiniciar agora?</h3>
+    <div class="dlg-sub">O Windows reinicia em 5 segundos para aplicar o nome ${esc(S.pc?.pending || "")}. Salve o que estiver aberto antes.</div>
+    <div class="dlg-acts"><button class="btn ghost" data-close>Agora não</button><button class="btn primary" id="pc-restart">${svg("refresh")}Reiniciar</button></div>`, (el, close) => {
+    $("#pc-restart", el).onclick = () => api("POST", "/api/computer/restart").then(() => { close(); toast("Reiniciando em 5 segundos…"); }).catch(e => toast(e.message, "error"));
+  });
+}
 
 function toast(text, kind = "info", ms = 4200) {
   const el = document.createElement("div");
@@ -247,6 +292,10 @@ function render() {
   });
   const refresh = $("#refresh", main);
   if (refresh) refresh.onclick = () => api("POST", "/api/refresh").then(() => toast("Lendo o hardware de novo…")).catch(e => toast(e.message, "error"));
+  const rename = $("#rename", main);
+  if (rename) rename.onclick = renameDialog;
+  const restart = $("#restart", main);
+  if (restart) restart.onclick = restartDialog;
   updateIcons();
   drawSparks();
 }
@@ -309,8 +358,8 @@ function overviewHTML() {
   cards.push(card("audio", "audio", "audio", "Áudio", inv.audio[0]?.name || "Nenhum dispositivo", [["dispositivos", () => String(inv.audio.length)]], null, null, i++));
   cards.push(card("sensors", "sensor", "sensor", "Sensores", "Temperaturas, ventoinhas e energia", [["CPU", l => temp(l.cpu.temp)], ["sensores", l => String(l.sensors.length)]], "cpu.temp", null, i++));
   return `
-    ${hero(sysKind(), "system", "Este computador", sys.computer || "Computador", [esc(winVer), esc([sys.manufacturer, sys.model].filter(x => x && !/to be filled|system product/i.test(x)).join(" ")), `Ligado há ${bindText(l => dur(l.uptime))}`],
-      `<button class="btn" id="refresh">${svg("refresh")}Ler de novo</button>`)}
+    ${hero(sysKind(), "system", "Este computador", S.pc?.current || sys.computer || "Computador", [S.pc?.pending ? `Vira <b>${esc(S.pc.pending)}</b> ao reiniciar` : "", esc(winVer), esc([sys.manufacturer, sys.model].filter(x => x && !/to be filled|system product/i.test(x)).join(" ")), `Ligado há ${bindText(l => dur(l.uptime))}`],
+      `${S.pc?.pending ? `<button class="btn primary" id="restart">${svg("refresh")}Reiniciar agora</button>` : ""}<button class="btn" id="rename">${svg("edit")}Renomear</button><button class="btn" id="refresh">${svg("refresh")}Ler de novo</button>`)}
     ${inv.error ? warn(esc(inv.error)) : ""}
     ${!inv.admin ? warn("Sem permissão de administrador: temperatura dos discos, zonas ACPI e dados da bateria podem não aparecer.") : ""}
     <div class="cards">${cards.join("")}</div>`;
@@ -599,6 +648,7 @@ window.addEventListener("resize", () => drawSparks());
     const inv = await api("GET", "/api/inventory");
     if (inv.ready) S.inv = inv;
   } catch (e) { toast(e.message, "error", 8000); }
+  try { S.pc = await api("GET", "/api/computer"); } catch { }
   render();
   connect();
 })();

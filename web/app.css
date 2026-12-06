@@ -275,3 +275,16 @@ kbd { font-family: "Geist Mono", monospace; font-size: 11px; color: var(--fg-2);
 @keyframes toastIn { from { opacity: 0; transform: translateX(30px) scale(.95); } }
 @keyframes toastOut { to { opacity: 0; transform: translateX(20px); } }
 
+
+.hero .acts { display: flex; gap: 8px; }
+.hero .chip b { color: var(--fg); font-weight: 600; }
+.dlg-back { position: fixed; inset: 0; z-index: 700; background: rgba(0,0,0,.6); backdrop-filter: blur(6px); display: grid; place-items: center; animation: fadeIn .2s both; }
+.dlg-back.out { opacity: 0; transition: opacity .2s; }
+.dlg { width: min(440px, calc(100vw - 40px)); padding: 24px; border-radius: 20px; background: #0b0b0b; border: 1px solid var(--line-2); box-shadow: 0 30px 80px -20px #000; animation: rise .35s var(--out) both; }
+.dlg h3 { font-size: 17px; font-weight: 600; letter-spacing: -0.02em; }
+.dlg-sub { font-size: 13px; color: var(--fg-3); line-height: 1.5; margin-top: 8px; }
+.dlg .input { width: 100%; margin-top: 18px; height: 40px; padding: 0 13px; border-radius: 11px; background: var(--bg-2, #111); border: 1px solid var(--line-2); color: var(--fg); font: inherit; font-size: 15px; outline: none; transition: border-color .2s; }
+.dlg .input:focus { border-color: var(--line-3); }
+.dlg-err { min-height: 18px; margin-top: 8px; font-size: 12px; color: var(--fg-2); }
+.dlg-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+@keyframes fadeIn { from { opacity: 0; } }

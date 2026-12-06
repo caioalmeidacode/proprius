@@ -16,6 +16,12 @@ Hardware viewer for Windows: processor, graphics, memory, motherboard, storage, 
 | Battery | `Win32_Battery`, `BatteryStaticData`, `BatteryFullChargedCapacity`, `BatteryCycleCount` | `GetSystemPowerStatus`, `BatteryStatus` |
 | Sensors | — | ACPI thermal zones, LibreHardwareMonitor or OpenHardwareMonitor WMI when running |
 
+Graphics lists render adapters only: software adapters such as the Microsoft Basic Render Driver and indirect display adapters are skipped.
+
+## Computer name
+
+*Renomear* on the overview sets the machine name with `SetComputerNameExW(ComputerNamePhysicalDnsHostname)`: up to 15 letters, digits or hyphens, not only digits, no hyphen at either end. Windows applies it at the next restart; until then the overview shows the pending name (`ComputerName` against `ActiveComputerName` in the registry) and offers *Reiniciar agora* (`shutdown /r /t 5`).
+
 CPU core temperature needs a kernel driver that Windows does not ship. Proprius reads it from LibreHardwareMonitor when that app is open and falls back to ACPI thermal zones.
 
 ## Requirements
@@ -56,6 +62,7 @@ go run tools/winres/main.go
 | --- | --- |
 | `cmd/proprius/` | Entry point: flags, wiring, window lifetime; Windows resources (`rsrc_windows_amd64.syso`) |
 | `internal/api/` | HTTP routes and the event stream |
+| `internal/computer/` | Computer name: validation, pending name, rename and restart |
 | `internal/hardware/` | CPUID decoding, inventory model, native and CIM collection, live sampling, sensors and parsers; `*_windows.go` for PDH, D3DKMT, topology and displays, `platform_other.go` for tests on other systems |
 | `internal/server/` | Local listener, JSON responses and the event hub |
 | `internal/shell/` | Data folder, app window, unelevated launch, icon and dialogs |

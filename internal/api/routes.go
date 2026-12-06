@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"proprius/internal/computer"
 	"proprius/internal/hardware"
 	"proprius/internal/server"
 )
@@ -31,6 +32,34 @@ func Register(mux *http.ServeMux, token string, monitor *hardware.Monitor, event
 
 	mux.HandleFunc("POST /api/refresh", auth(func(w http.ResponseWriter, r *http.Request) {
 		go monitor.LoadInventory()
+		server.WriteJSON(w, map[string]bool{"ok": true})
+	}))
+
+	mux.HandleFunc("GET /api/computer", auth(func(w http.ResponseWriter, r *http.Request) {
+		server.WriteJSON(w, computer.Current())
+	}))
+
+	mux.HandleFunc("POST /api/computer/name", auth(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Name string `json:"name"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
+			server.WriteError(w, 400, "pedido inválido")
+			return
+		}
+		n, err := computer.Rename(req.Name)
+		if err != nil {
+			server.WriteError(w, 400, err.Error())
+			return
+		}
+		server.WriteJSON(w, n)
+	}))
+
+	mux.HandleFunc("POST /api/computer/restart", auth(func(w http.ResponseWriter, r *http.Request) {
+		if err := computer.Restart(); err != nil {
+			server.WriteError(w, 500, err.Error())
+			return
+		}
 		server.WriteJSON(w, map[string]bool{"ok": true})
 	}))
 
