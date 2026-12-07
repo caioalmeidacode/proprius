@@ -5,6 +5,7 @@ package computer
 import (
 	"errors"
 	"os"
+	"time"
 )
 
 var errUnsupported = errors.New("renomear o computador só funciona no Windows")
@@ -22,3 +23,7 @@ func Rename(s string) (Name, error) {
 }
 
 func Restart() error { return errUnsupported }
+
+func Shutdown(string, time.Duration) error { return errUnsupported }
+
+func AbortShutdown() error { return errUnsupported }

@@ -17,13 +17,47 @@ type Point struct {
 	Pct  float64 `json:"pct"`
 }
 
+const (
+	ModeNormal = "normal"
+	ModeGaming = "gaming"
+	MinLimit   = 60
+	MaxLimit   = 100
+)
+
 type Config struct {
 	Enabled bool    `json:"enabled"`
+	Mode    string  `json:"mode"`
+	Limit   float64 `json:"limit"`
 	Curve   []Point `json:"curve"`
+	Gaming  []Point `json:"gaming"`
 }
 
 func defaultCurve() []Point {
 	return []Point{{0, 35}, {50, 35}, {60, 45}, {70, 60}, {78, 80}, {85, 100}}
+}
+
+func defaultGaming() []Point {
+	return []Point{{0, 50}, {45, 55}, {55, 70}, {65, 85}, {72, 100}}
+}
+
+func ValidLimit(v float64) bool {
+	return v == 0 || (v >= MinLimit && v <= MaxLimit)
+}
+
+func ValidMode(m string) bool {
+	return m == ModeNormal || m == ModeGaming
+}
+
+func (c Config) active() []Point {
+	if c.Mode == ModeGaming {
+		return c.Gaming
+	}
+	return c.Curve
+}
+
+func sortCurve(c []Point) []Point {
+	sort.SliceStable(c, func(i, j int) bool { return c[i].Temp < c[j].Temp })
+	return c
 }
 
 func validCurve(c []Point) bool {
@@ -46,9 +80,17 @@ func LoadConfig(root string) Config {
 	if b, err := os.ReadFile(filepath.Join(root, configFile)); err == nil {
 		json.Unmarshal(b, &c)
 	}
-	sort.SliceStable(c.Curve, func(i, j int) bool { return c.Curve[i].Temp < c.Curve[j].Temp })
-	if !validCurve(c.Curve) {
+	if !validCurve(sortCurve(c.Curve)) {
 		c.Curve = defaultCurve()
+	}
+	if !validCurve(sortCurve(c.Gaming)) {
+		c.Gaming = defaultGaming()
+	}
+	if !ValidMode(c.Mode) {
+		c.Mode = ModeNormal
+	}
+	if !ValidLimit(c.Limit) {
+		c.Limit = 0
 	}
 	return c
 }

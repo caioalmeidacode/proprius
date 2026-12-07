@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"proprius/internal/api"
+	"proprius/internal/computer"
 	"proprius/internal/fan"
 	"proprius/internal/hardware"
 	"proprius/internal/server"
@@ -30,7 +31,7 @@ func main() {
 	os.MkdirAll(root, 0o755)
 	if *fanMode {
 		if shell.Claim("fan") {
-			fan.Run(root)
+			fan.Run(root, fan.Actions{Shutdown: computer.Shutdown, Abort: computer.AbortShutdown})
 		}
 		return
 	}

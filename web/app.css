@@ -217,6 +217,13 @@ aside.sidebar {
 .fan-row { display: flex; gap: 18px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .fan-row p { color: var(--fg-2); font-size: 13px; line-height: 1.5; max-width: 640px; }
 .fan-row .btn { flex: none; }
+.fan-ctl { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center; margin-bottom: 12px; }
+.fan-field { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--fg-2); }
+.seg { display: inline-flex; gap: 4px; padding: 3px; border: 1px solid var(--line-2); border-radius: 11px; }
+.seg .btn { border-color: transparent; background: transparent; color: var(--fg-2); }
+.seg .btn.on { background: #fff; color: #000; border-color: #fff; }
+.fan-limit { width: 92px; height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--bg-3); color: var(--fg); font: inherit; font-family: "Geist Mono"; font-size: 12.5px; }
+.fan-limit:focus { outline: none; border-color: var(--line-3); }
 .empty-note { color: var(--fg-3); font-size: 12.5px; padding: 6px 0; }
 
 @media (max-width: 1100px) { .cols { grid-template-columns: 1fr; } }

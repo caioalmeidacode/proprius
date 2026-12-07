@@ -17,9 +17,18 @@ type GPUState struct {
 }
 
 type State struct {
-	Updated int64      `json:"updated"`
-	GPUs    []GPUState `json:"gpus"`
-	Error   string     `json:"error,omitempty"`
+	Updated  int64      `json:"updated"`
+	GPUs     []GPUState `json:"gpus"`
+	Shutdown int64      `json:"shutdown,omitempty"`
+	Error    string     `json:"error,omitempty"`
+}
+
+func (s State) hottest() float64 {
+	var t float64
+	for _, g := range s.GPUs {
+		t = max(t, g.Temp)
+	}
+	return t
 }
 
 func readState(root string) (State, bool) {

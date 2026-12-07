@@ -37,12 +37,14 @@ func (s *session) shut(release bool) {
 	s.close()
 }
 
-func Run(root string) {
+func Run(root string, act Actions) {
 	var s *session
+	var g guard
 	defer removeState(root)
 	for {
 		cfg := LoadConfig(root)
 		if !cfg.Enabled {
+			g.cancel(act)
 			if s != nil {
 				s.shut(true)
 			}
@@ -61,18 +63,23 @@ func Run(root string) {
 			}
 			s = &session{cards: cards, govs: make([]governor, len(cards)), close: closeFn}
 		}
-		st, err := s.step(cfg.Curve)
+		st, err := s.step(cfg.active(), cfg.Limit)
 		if err != nil {
 			s.shut(false)
 			s = nil
 			st.Error = err.Error()
+		} else {
+			g.update(cfg.Limit, st.hottest(), time.Now(), act)
+		}
+		if g.pending() {
+			st.Shutdown = g.deadline.Unix()
 		}
 		writeState(root, st)
 		time.Sleep(tick)
 	}
 }
 
-func (s *session) step(curve []Point) (State, error) {
+func (s *session) step(curve []Point, limit float64) (State, error) {
 	var st State
 	for i, c := range s.cards {
 		t, err := c.Temp()
@@ -81,6 +88,9 @@ func (s *session) step(curve []Point) (State, error) {
 		}
 		lo, hi := c.Range()
 		pct := clamp(s.govs[i].next(curve, t), lo, hi)
+		if limit > 0 && t >= limit-guardMargin {
+			pct = hi
+		}
 		g := GPUState{Name: c.Name(), Temp: t, Target: pct, Fans: []float64{}}
 		for f := 0; f < c.Fans(); f++ {
 			if err := c.Set(f, pct); err != nil {

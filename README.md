@@ -34,15 +34,21 @@ The page of an NVIDIA graphics card has *Controle da ventoinha*: Proprius takes 
 
 The choice lives in `%LOCALAPPDATA%\Proprius`, so each computer keeps its own. Opening Proprius with the control on renews the task (the executable may have moved) and starts `-fan` if it is not running.
 
-Default curve, edited in `fan.json` as `{"temp": °C, "pct": %}` points with rising temperature and speed:
+Two curves, edited in `fan.json` as `{"temp": °C, "pct": %}` points with rising temperature and speed. *Modo* picks one: `curve` for *Normal*, `gaming` for *Gaming*.
 
-| GPU | Fans |
-| --- | --- |
-| up to 50 °C | 35% |
-| 60 °C | 45% |
-| 70 °C | 60% |
-| 78 °C | 80% |
-| 85 °C | 100% |
+| GPU | Normal | Gaming |
+| --- | --- | --- |
+| up to 45 °C | 35% | 55% |
+| 50 °C | 35% | 62.5% |
+| 55 °C | 40% | 70% |
+| 60 °C | 45% | 77.5% |
+| 65 °C | 52.5% | 85% |
+| 70 °C | 60% | 95.7% |
+| 72 °C | 65% | 100% |
+| 78 °C | 80% | 100% |
+| 85 °C | 100% | 100% |
+
+*Desligar o PC acima de* sets `limit` (60 to 100 °C, empty for none). From 5 °C below the limit the fans run at full speed. After three readings in a row at or above the limit (6 seconds), Proprius starts `shutdown /s /f /t 30` with a message; if the card cools below the limit minus 5 °C before that, it runs `shutdown /a`. The limit only works while the control is on.
 
 Speed is interpolated between points. It rises at once and falls only after the temperature drops 4 °C below the point that raised it. If Proprius is closed by force, the fans stay at the last speed set. NVML is the `nvml.dll` that ships with the NVIDIA driver (520 or newer); MSI Afterburner or other fan tools should not control the same card at the same time.
 
@@ -78,8 +84,8 @@ go run tools/winres/main.go
 | Path | Content |
 | --- | --- |
 | `session.json` | Port and token of the running instance |
-| `fan.json` | Fan control: on or off, curve |
-| `fan-state.json` | Fan control: last temperature, target and fan speeds, written by `-fan` |
+| `fan.json` | Fan control: on or off, mode, temperature limit, normal and gaming curves |
+| `fan-state.json` | Fan control: last temperature, target, fan speeds and pending shutdown, written by `-fan` |
 | `webview/` | Interface browser profile |
 
 ## Layout
@@ -88,8 +94,8 @@ go run tools/winres/main.go
 | --- | --- |
 | `cmd/proprius/` | Entry point: flags, wiring, window lifetime; Windows resources (`rsrc_windows_amd64.syso`) |
 | `internal/api/` | HTTP routes and the event stream |
-| `internal/fan/` | Fan control: settings, curve, NVML bindings, the `-fan` loop and its status |
-| `internal/computer/` | Computer name: validation, pending name, rename and restart |
+| `internal/fan/` | Fan control: settings, curves, temperature limit, NVML bindings, the `-fan` loop and its status |
+| `internal/computer/` | Computer name: validation, pending name, rename, restart and shutdown |
 | `internal/hardware/` | CPUID decoding, inventory model, native and CIM collection, live sampling, sensors and parsers; `*_windows.go` for PDH, D3DKMT, topology and displays, `platform_other.go` for tests on other systems |
 | `internal/server/` | Local listener, JSON responses and the event hub |
 | `internal/shell/` | Data folder, app window, unelevated launch, background instance, logon task, icon and dialogs |

@@ -23,7 +23,7 @@ func (c *fakeCard) Release()                     { c.released = true }
 func TestStepClampsAndSetsEveryFan(t *testing.T) {
 	c := &fakeCard{temp: 30}
 	s := &session{cards: []card{c}, govs: make([]governor, 1), close: func() {}}
-	st, err := s.step(defaultCurve())
+	st, err := s.step(defaultCurve(), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +31,7 @@ func TestStepClampsAndSetsEveryFan(t *testing.T) {
 		t.Fatalf("set %v, state %+v", c.set, st)
 	}
 	c.temp = 85
-	if st, _ = s.step(defaultCurve()); st.GPUs[0].Target != 100 {
+	if st, _ = s.step(defaultCurve(), 0); st.GPUs[0].Target != 100 {
 		t.Fatalf("hot target %v", st.GPUs[0].Target)
 	}
 }
@@ -39,11 +39,20 @@ func TestStepClampsAndSetsEveryFan(t *testing.T) {
 func TestStepStopsOnReadError(t *testing.T) {
 	c := &fakeCard{tempErr: errors.New("lost")}
 	s := &session{cards: []card{c}, govs: make([]governor, 1), close: func() {}}
-	if _, err := s.step(defaultCurve()); err == nil || len(c.set) != 0 {
+	if _, err := s.step(defaultCurve(), 0); err == nil || len(c.set) != 0 {
 		t.Fatalf("err %v, set %v", err, c.set)
 	}
 	s.shut(true)
 	if !c.released {
 		t.Fatal("not released")
+	}
+}
+
+func TestStepFullSpeedNearLimit(t *testing.T) {
+	c := &fakeCard{temp: 86}
+	s := &session{cards: []card{c}, govs: make([]governor, 1), close: func() {}}
+	st, _ := s.step(defaultGaming(), 90)
+	if st.GPUs[0].Target != 100 {
+		t.Fatalf("target %v", st.GPUs[0].Target)
 	}
 }

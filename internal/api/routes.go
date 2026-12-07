@@ -69,14 +69,16 @@ func Register(mux *http.ServeMux, token string, monitor *hardware.Monitor, event
 	}))
 
 	mux.HandleFunc("POST /api/fan", auth(func(w http.ResponseWriter, r *http.Request) {
-		var req struct {
-			Enabled bool `json:"enabled"`
-		}
+		var req fan.Change
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
 			server.WriteError(w, 400, "pedido inválido")
 			return
 		}
-		st, err := fans.SetEnabled(req.Enabled)
+		if err := req.Validate(); err != nil {
+			server.WriteError(w, 400, err.Error())
+			return
+		}
+		st, err := fans.Apply(req)
 		res := struct {
 			fan.Status
 			Warning string `json:"warning,omitempty"`

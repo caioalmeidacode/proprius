@@ -4,7 +4,9 @@ package computer
 
 import (
 	"os/exec"
+	"strconv"
 	"syscall"
+	"time"
 	"unsafe"
 )
 
@@ -58,7 +60,19 @@ func Rename(s string) (Name, error) {
 }
 
 func Restart() error {
-	cmd := exec.Command("shutdown", "/r", "/t", "5", "/d", "p:2:4")
+	return shutdownExe("/r", "/t", "5", "/d", "p:2:4")
+}
+
+func shutdownExe(args ...string) error {
+	cmd := exec.Command("shutdown", args...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: createNoWindow}
 	return cmd.Run()
+}
+
+func Shutdown(message string, delay time.Duration) error {
+	return shutdownExe("/s", "/f", "/t", strconv.Itoa(int(delay.Seconds())), "/c", message)
+}
+
+func AbortShutdown() error {
+	return shutdownExe("/a")
 }
