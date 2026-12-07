@@ -48,7 +48,7 @@ Two curves, edited in `fan.json` as `{"temp": °C, "pct": %}` points with rising
 | 78 °C | 80% | 100% |
 | 85 °C | 100% | 100% |
 
-*Desligar o PC acima de* sets `limit` (60 to 100 °C, empty for none). From 5 °C below the limit the fans run at full speed. After three readings in a row at or above the limit (6 seconds), Proprius starts `shutdown /s /f /t 30` with a message; if the card cools below the limit minus 5 °C before that, it runs `shutdown /a`. The limit only works while the control is on.
+*Temperatura alvo* sets `target` (60 to 95 °C, empty for the factory value): the GPU temperature target the driver holds by lowering clocks, the same setting as *Temperatura de destino* in the NVIDIA App. `-fan` writes it with `nvmlDeviceSetTemperatureThreshold(NVML_TEMPERATURE_THRESHOLD_ACOUSTIC_CURR)`, clamped to the card's `ACOUSTIC_MIN` and `ACOUSTIC_MAX`, and writes it again when the driver resets it. Clearing it, or turning the control off, puts back `ACOUSTIC_MAX`. Cards that refuse the change show the NVML error on the page.
 
 Speed is interpolated between points. It rises at once and falls only after the temperature drops 4 °C below the point that raised it. If Proprius is closed by force, the fans stay at the last speed set. NVML is the `nvml.dll` that ships with the NVIDIA driver (520 or newer); MSI Afterburner or other fan tools should not control the same card at the same time.
 
@@ -84,8 +84,8 @@ go run tools/winres/main.go
 | Path | Content |
 | --- | --- |
 | `session.json` | Port and token of the running instance |
-| `fan.json` | Fan control: on or off, mode, temperature limit, normal and gaming curves |
-| `fan-state.json` | Fan control: last temperature, target, fan speeds and pending shutdown, written by `-fan` |
+| `fan.json` | Fan control: on or off, mode, temperature target, normal and gaming curves |
+| `fan-state.json` | Fan control: last temperature, fan target and speeds, temperature target and its range, written by `-fan` |
 | `webview/` | Interface browser profile |
 
 ## Layout
@@ -94,8 +94,8 @@ go run tools/winres/main.go
 | --- | --- |
 | `cmd/proprius/` | Entry point: flags, wiring, window lifetime; Windows resources (`rsrc_windows_amd64.syso`) |
 | `internal/api/` | HTTP routes and the event stream |
-| `internal/fan/` | Fan control: settings, curves, temperature limit, NVML bindings, the `-fan` loop and its status |
-| `internal/computer/` | Computer name: validation, pending name, rename, restart and shutdown |
+| `internal/fan/` | Fan control: settings, curves, temperature target, NVML bindings, the `-fan` loop and its status |
+| `internal/computer/` | Computer name: validation, pending name, rename and restart |
 | `internal/hardware/` | CPUID decoding, inventory model, native and CIM collection, live sampling, sensors and parsers; `*_windows.go` for PDH, D3DKMT, topology and displays, `platform_other.go` for tests on other systems |
 | `internal/server/` | Local listener, JSON responses and the event hub |
 | `internal/shell/` | Data folder, app window, unelevated launch, background instance, logon task, icon and dialogs |

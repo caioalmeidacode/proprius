@@ -15,6 +15,9 @@ const (
 	nvmlSuccess         = 0
 	nvmlTempGPU         = 0
 	nvmlFanPolicyAuto   = 0
+	nvmlAcousticMin     = 4
+	nvmlAcousticCurrent = 5
+	nvmlAcousticMax     = 6
 	nvmlNameBufferBytes = 96
 )
 
@@ -144,6 +147,30 @@ func (c *nvmlCard) Speed(fan int) (float64, error) {
 	var v uint32
 	err := c.lib.call("nvmlDeviceGetFanSpeed_v2", c.handle, uintptr(fan), uintptr(unsafe.Pointer(&v)))
 	return float64(v), err
+}
+
+func (c *nvmlCard) threshold(kind uintptr) (float64, error) {
+	var t uint32
+	err := c.lib.call("nvmlDeviceGetTemperatureThreshold", c.handle, kind, uintptr(unsafe.Pointer(&t)))
+	return float64(t), err
+}
+
+func (c *nvmlCard) Thermal() (lo, hi, cur float64, err error) {
+	if lo, err = c.threshold(nvmlAcousticMin); err != nil {
+		return
+	}
+	if hi, err = c.threshold(nvmlAcousticMax); err != nil {
+		return
+	}
+	if cur, err = c.threshold(nvmlAcousticCurrent); err == nil && hi <= lo {
+		err = errors.New("faixa de temperatura alvo inválida")
+	}
+	return
+}
+
+func (c *nvmlCard) SetThermal(t float64) error {
+	v := int32(t)
+	return c.lib.call("nvmlDeviceSetTemperatureThreshold", c.handle, nvmlAcousticCurrent, uintptr(unsafe.Pointer(&v)))
 }
 
 func (c *nvmlCard) Release() {

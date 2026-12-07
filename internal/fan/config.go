@@ -20,14 +20,14 @@ type Point struct {
 const (
 	ModeNormal = "normal"
 	ModeGaming = "gaming"
-	MinLimit   = 60
-	MaxLimit   = 100
+	MinTarget  = 60
+	MaxTarget  = 95
 )
 
 type Config struct {
 	Enabled bool    `json:"enabled"`
 	Mode    string  `json:"mode"`
-	Limit   float64 `json:"limit"`
+	Target  float64 `json:"target"`
 	Curve   []Point `json:"curve"`
 	Gaming  []Point `json:"gaming"`
 }
@@ -40,8 +40,8 @@ func defaultGaming() []Point {
 	return []Point{{0, 50}, {45, 55}, {55, 70}, {65, 85}, {72, 100}}
 }
 
-func ValidLimit(v float64) bool {
-	return v == 0 || (v >= MinLimit && v <= MaxLimit)
+func ValidTarget(v float64) bool {
+	return v == 0 || (v >= MinTarget && v <= MaxTarget)
 }
 
 func ValidMode(m string) bool {
@@ -89,8 +89,8 @@ func LoadConfig(root string) Config {
 	if !ValidMode(c.Mode) {
 		c.Mode = ModeNormal
 	}
-	if !ValidLimit(c.Limit) {
-		c.Limit = 0
+	if !ValidTarget(c.Target) {
+		c.Target = 0
 	}
 	return c
 }

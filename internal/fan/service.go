@@ -10,26 +10,25 @@ type Status struct {
 	Enabled   bool       `json:"enabled"`
 	Running   bool       `json:"running"`
 	Mode      string     `json:"mode"`
-	Limit     float64    `json:"limit"`
+	Target    float64    `json:"target"`
 	Curve     []Point    `json:"curve"`
 	Gaming    []Point    `json:"gaming"`
 	GPUs      []GPUState `json:"gpus"`
-	Shutdown  int64      `json:"shutdown,omitempty"`
 	Error     string     `json:"error,omitempty"`
 }
 
 type Change struct {
 	Enabled *bool    `json:"enabled"`
 	Mode    *string  `json:"mode"`
-	Limit   *float64 `json:"limit"`
+	Target  *float64 `json:"target"`
 }
 
 func (c Change) Validate() error {
 	if c.Mode != nil && !ValidMode(*c.Mode) {
 		return errors.New("modo inválido")
 	}
-	if c.Limit != nil && !ValidLimit(*c.Limit) {
-		return fmt.Errorf("use um limite entre %d e %d °C, ou nenhum", MinLimit, MaxLimit)
+	if c.Target != nil && !ValidTarget(*c.Target) {
+		return fmt.Errorf("use uma temperatura entre %d e %d °C, ou nenhuma", MinTarget, MaxTarget)
 	}
 	return nil
 }
@@ -42,14 +41,13 @@ type Service struct {
 
 func (s Service) Status() Status {
 	cfg := LoadConfig(s.Root)
-	st := Status{Available: available(), Enabled: cfg.Enabled, Mode: cfg.Mode, Limit: cfg.Limit, Curve: cfg.Curve, Gaming: cfg.Gaming, GPUs: []GPUState{}}
+	st := Status{Available: available(), Enabled: cfg.Enabled, Mode: cfg.Mode, Target: cfg.Target, Curve: cfg.Curve, Gaming: cfg.Gaming, GPUs: []GPUState{}}
 	if !cfg.Enabled {
 		return st
 	}
 	if state, fresh := readState(s.Root); fresh {
 		st.Running = state.Error == ""
 		st.Error = state.Error
-		st.Shutdown = state.Shutdown
 		if state.GPUs != nil {
 			st.GPUs = state.GPUs
 		}
@@ -72,8 +70,8 @@ func (s Service) Apply(c Change) (Status, error) {
 	if c.Mode != nil {
 		cfg.Mode = *c.Mode
 	}
-	if c.Limit != nil {
-		cfg.Limit = *c.Limit
+	if c.Target != nil {
+		cfg.Target = *c.Target
 	}
 	if err := SaveConfig(s.Root, cfg); err != nil {
 		return s.Status(), errors.New("não foi possível salvar a configuração: " + err.Error())

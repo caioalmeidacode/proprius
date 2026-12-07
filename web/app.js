@@ -465,9 +465,9 @@ function fanControls() {
       <button class="btn sm ${f.mode === "normal" ? "on" : ""}" data-fan-mode="normal">Normal</button>
       <button class="btn sm ${f.mode === "gaming" ? "on" : ""}" data-fan-mode="gaming">${svg("bolt")}Gaming</button>
     </div></div>
-    <div class="fan-field"><span>Desligar o PC acima de</span>
-      <input class="fan-limit" id="fan-limit" type="number" min="60" max="100" step="1" placeholder="sem limite" value="${f.limit || ""}"><span>°C</span>
-      <button class="btn sm" id="fan-limit-save">${svg("check")}Salvar</button>
+    <div class="fan-field"><span>Temperatura alvo</span>
+      <input class="fan-limit" id="fan-target" type="number" min="60" max="95" step="1" placeholder="de fábrica" value="${f.target || ""}"><span>°C</span>
+      <button class="btn sm" id="fan-target-save">${svg("check")}Salvar</button>
     </div>
   </div>`;
 }
@@ -476,11 +476,17 @@ function fanInfo(g) {
   const f = S.fan;
   if (!f?.available) return "";
   const cur = f.gpus.find(x => x.name === g.name) || f.gpus[0];
-  const left = f.shutdown ? Math.max(0, Math.round(f.shutdown - Date.now() / 1000)) : 0;
-  return `${f.shutdown ? warn(`<b>Temperatura acima do limite.</b> O computador desliga em ${left} s se a placa não esfriar para menos de ${nf(f.limit - 5)} °C.`) : ""}
+  return `${cur?.thermalNote ? warn(esc(cur.thermalNote)) : ""}
     ${kv([["Estado", fanState(f)], ["Agora", cur ? `${temp(cur.temp)} · alvo ${pct(cur.target)}` : null], ["Ventoinhas", cur && cur.fans.length ? cur.fans.map(v => pct(v)).join(" · ") : null],
     ["Curva", f.mode === "gaming" ? `Gaming: ${curveText(f.gaming)}` : curveText(f.curve)],
-    ["Limite", f.limit ? `${nf(f.limit)} °C: 100% a partir de ${nf(f.limit - 5)} °C, desliga o PC após 6 s acima do limite${f.enabled ? "" : " (só com o controle ativo)"}` : "Sem limite"]])}`;
+    ["Temperatura alvo", fanTarget(f, cur)]])}`;
+}
+
+function fanTarget(f, cur) {
+  const range = cur?.thermalMax ? `, a placa aceita de ${nf(cur.thermalMin)} a ${nf(cur.thermalMax)} °C` : "";
+  if (!f.enabled) return f.target ? `${nf(f.target)} °C ao ativar o controle` : "De fábrica";
+  if (!cur?.thermal) return f.target ? `${nf(f.target)} °C` : "De fábrica";
+  return `${nf(cur.thermal)} °C${f.target ? "" : " (de fábrica)"}${range}`;
 }
 
 function syncFanControls() {
@@ -515,13 +521,13 @@ document.addEventListener("click", e => {
     setFan({ mode: m.dataset.fanMode }, gaming ? "Modo gaming: ventoinhas mais rápidas." : "Modo normal.");
     return;
   }
-  if (e.target.closest("#fan-limit-save")) {
-    const v = $("#fan-limit").value.trim();
-    const limit = v === "" ? 0 : +v;
-    setFan({ limit }, limit ? `O PC desliga se a placa passar de ${nf(limit)} °C.` : "Sem limite de temperatura.");
+  if (e.target.closest("#fan-target-save")) {
+    const v = $("#fan-target").value.trim();
+    const target = v === "" ? 0 : +v;
+    setFan({ target }, target ? `Temperatura alvo: ${nf(target)} °C.` : "Temperatura alvo de fábrica.");
   }
 });
-document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "fan-limit") $("#fan-limit-save")?.click(); });
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "fan-target") $("#fan-target-save")?.click(); });
 setInterval(() => { if (S.route.startsWith("gpu")) loadFan(); }, 2000);
 
 function memoryHTML() {

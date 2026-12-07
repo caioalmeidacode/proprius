@@ -10,6 +10,7 @@ type fakeCard struct {
 	tempErr  error
 	set      []float64
 	released bool
+	thermal  float64
 }
 
 func (c *fakeCard) Name() string                 { return "Fake" }
@@ -19,10 +20,14 @@ func (c *fakeCard) Range() (float64, float64)    { return 40, 100 }
 func (c *fakeCard) Set(_ int, pct float64) error { c.set = append(c.set, pct); return nil }
 func (c *fakeCard) Speed(int) (float64, error)   { return c.set[len(c.set)-1], nil }
 func (c *fakeCard) Release()                     { c.released = true }
+func (c *fakeCard) Thermal() (float64, float64, float64, error) {
+	return 65, 90, c.thermal, nil
+}
+func (c *fakeCard) SetThermal(t float64) error { c.thermal = t; return nil }
 
 func TestStepClampsAndSetsEveryFan(t *testing.T) {
 	c := &fakeCard{temp: 30}
-	s := &session{cards: []card{c}, govs: make([]governor, 1), close: func() {}}
+	s := newSession([]card{c}, func() {})
 	st, err := s.step(defaultCurve(), 0)
 	if err != nil {
 		t.Fatal(err)
@@ -38,7 +43,7 @@ func TestStepClampsAndSetsEveryFan(t *testing.T) {
 
 func TestStepStopsOnReadError(t *testing.T) {
 	c := &fakeCard{tempErr: errors.New("lost")}
-	s := &session{cards: []card{c}, govs: make([]governor, 1), close: func() {}}
+	s := newSession([]card{c}, func() {})
 	if _, err := s.step(defaultCurve(), 0); err == nil || len(c.set) != 0 {
 		t.Fatalf("err %v, set %v", err, c.set)
 	}
@@ -48,11 +53,26 @@ func TestStepStopsOnReadError(t *testing.T) {
 	}
 }
 
-func TestStepFullSpeedNearLimit(t *testing.T) {
-	c := &fakeCard{temp: 86}
-	s := &session{cards: []card{c}, govs: make([]governor, 1), close: func() {}}
-	st, _ := s.step(defaultGaming(), 90)
-	if st.GPUs[0].Target != 100 {
-		t.Fatalf("target %v", st.GPUs[0].Target)
+func TestThermalTarget(t *testing.T) {
+	c := &fakeCard{temp: 50, thermal: 83}
+	s := newSession([]card{c}, func() {})
+	if st, _ := s.step(defaultCurve(), 0); c.thermal != 83 || st.GPUs[0].Thermal != 83 {
+		t.Fatalf("untouched target changed: %v", c.thermal)
+	}
+	if st, _ := s.step(defaultCurve(), 75); c.thermal != 75 || st.GPUs[0].Thermal != 75 {
+		t.Fatalf("target not set: %v", c.thermal)
+	}
+	s.step(defaultCurve(), 95)
+	if c.thermal != 90 {
+		t.Fatalf("target not clamped: %v", c.thermal)
+	}
+	s.step(defaultCurve(), 0)
+	if c.thermal != 90 {
+		t.Fatalf("target not restored: %v", c.thermal)
+	}
+	s.step(defaultCurve(), 70)
+	s.shut(true)
+	if c.thermal != 90 || !c.released {
+		t.Fatalf("release left target at %v", c.thermal)
 	}
 }
