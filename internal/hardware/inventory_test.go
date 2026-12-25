@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"proprius/internal/nvapi"
 	"proprius/internal/nvml"
 )
 
@@ -79,13 +80,15 @@ func TestEnrichPicksBestTemperatures(t *testing.T) {
 			Sensors:  list[slowSensor]{{Parent: "/amdcpu/0", Name: "Core (Tctl/Tdie)", Type: "Temperature", Value: 63.4}, {Parent: "/amdcpu/0", Name: "Package", Type: "Power", Value: 48.2}}},
 		Disks: list[slowDisk]{{Number: 0, Temperature: 44, Wear: 2}},
 	})
-	m.setNvidia([]nvml.Reading{{Name: "NVIDIA GeForce RTX 4070", Temp: ptr(55), Usage: ptr(90), MemUsed: ptr(5 << 30)}})
+	m.setNvidia(withHotspots(
+		[]nvml.Reading{{Name: "NVIDIA GeForce RTX 4070", Temp: ptr(55), Usage: ptr(90), MemUsed: ptr(5 << 30)}},
+		[]nvapi.Reading{{Name: "GeForce GTX 1660", Hotspot: 99}, {Name: "GeForce RTX 4070", Hotspot: 66.54}}))
 	l := Live{GPUs: []GPULive{{ID: "g"}}, Disks: []DiskLive{{Number: 0}}}
 	m.enrich(&l)
 	if l.CPU.Temp == nil || *l.CPU.Temp != 63.4 || l.CPU.TempSource != "LibreHardwareMonitor" || l.CPU.Power == nil {
 		t.Fatalf("cpu %+v", l.CPU)
 	}
-	if l.GPUs[0].Temp == nil || *l.GPUs[0].Temp != 55 || l.GPUs[0].Usage != 90 || l.GPUs[0].VRAMUsed != 5<<30 {
+	if l.GPUs[0].Temp == nil || *l.GPUs[0].Temp != 55 || l.GPUs[0].Usage != 90 || l.GPUs[0].VRAMUsed != 5<<30 || l.GPUs[0].Hotspot == nil || *l.GPUs[0].Hotspot != 66.5 {
 		t.Fatalf("gpu %+v", l.GPUs[0])
 	}
 	if l.Disks[0].Temp == nil || *l.Disks[0].Temp != 44 {

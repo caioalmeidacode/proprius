@@ -475,6 +475,7 @@ function gpuHTML(i) {
     <div class="tiles">
       ${tile("Uso", () => pct(L().usage), "gpu." + g.id + ".usage", 100, null, 0)}
       ${tile("Temperatura", () => temp(L().temp), "gpu." + g.id + ".temp", null, () => g.tempMax ? `limite ${temp(g.tempMax)}` : "", 1)}
+      ${/nvidia/i.test(g.vendor + " " + g.name) ? tile("Hotspot", () => temp(L().hotspot), "gpu." + g.id + ".hotspot", null, () => L().hotspot != null && L().temp != null ? `${nf(L().hotspot - L().temp)} °C acima da média` : "ponto mais quente do chip", 1) : ""}
       ${tile("Clock do núcleo", () => mhz(L().coreMHz), "gpu." + g.id + ".core", null, null, 2)}
       ${tile("Clock da memória", () => mhz(L().memMHz), null, null, null, 3)}
       ${tile("Memória em uso", () => bytes(g.vram ? L().vramUsed : L().shared), "gpu." + g.id + ".vram", g.vram || null, () => g.vram ? `de ${bytes(g.vram, 0)}` : "compartilhada", 4)}
@@ -701,6 +702,7 @@ function onLive(l) {
   for (const g of l.gpus) {
     push(`gpu.${g.id}.usage`, g.usage);
     if (g.temp != null) push(`gpu.${g.id}.temp`, g.temp);
+    if (g.hotspot != null) push(`gpu.${g.id}.hotspot`, g.hotspot);
     if (g.coreMHz != null) push(`gpu.${g.id}.core`, g.coreMHz);
     push(`gpu.${g.id}.vram`, g.vramUsed || g.shared);
     if (g.powerW != null || g.powerPct != null) push(`gpu.${g.id}.power`, g.powerW ?? g.powerPct);

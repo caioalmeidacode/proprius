@@ -6,8 +6,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"proprius/internal/nvml"
 )
 
 type Adapter struct {
@@ -64,6 +62,7 @@ type GPULive struct {
 	VRAMUsed uint64             `json:"vramUsed"`
 	Shared   uint64             `json:"shared"`
 	Temp     *float64           `json:"temp"`
+	Hotspot  *float64           `json:"hotspot"`
 	FanRPM   *float64           `json:"fanRPM"`
 	FanPct   *float64           `json:"fanPct"`
 	PowerW   *float64           `json:"powerW"`
@@ -167,7 +166,7 @@ type Monitor struct {
 	inv       Inventory
 	slow      slowSensors
 	slowDisks map[int]slowDisk
-	nvidia    []nvml.Reading
+	nvidia    []nvidiaCard
 	processor cpuSample
 	live      Live
 	events    publisher
@@ -208,7 +207,7 @@ func (m *Monitor) setSlow(s slowSensors) {
 	m.slow = s
 }
 
-func (m *Monitor) setNvidia(g []nvml.Reading) {
+func (m *Monitor) setNvidia(g []nvidiaCard) {
 	m.mu.Lock()
 	m.nvidia = g
 	m.mu.Unlock()
@@ -316,7 +315,7 @@ func (m *Monitor) enrich(l *Live) {
 			}
 		}
 		for _, nv := range m.nvidia {
-			if normalizeName(nv.Name) != normalizeName(name) && !strings.Contains(normalizeName(name), normalizeName(nv.Name)) {
+			if !sameCard(name, nv.Name) {
 				continue
 			}
 			if nv.Temp != nil {
@@ -329,6 +328,7 @@ func (m *Monitor) enrich(l *Live) {
 				g.MemMHz = nv.MemMHz
 			}
 			g.PowerW, g.PowerMax, g.FanPct, g.PCIe = nv.PowerW, nv.PowerMax, nv.FanPct, nv.PCIe
+			g.Hotspot = nv.Hotspot
 			if nv.MemUsed != nil {
 				g.VRAMUsed = uint64(*nv.MemUsed)
 			}
@@ -346,6 +346,9 @@ func (m *Monitor) enrich(l *Live) {
 		}
 		if g.Temp != nil {
 			sensors = append(sensors, Sensor{Group: name, Name: "Temperatura", Kind: "temp", Value: *g.Temp, Source: "GPU"})
+		}
+		if g.Hotspot != nil {
+			sensors = append(sensors, Sensor{Group: name, Name: "Hotspot", Kind: "temp", Value: *g.Hotspot, Source: "GPU"})
 		}
 		if g.FanRPM != nil && *g.FanRPM > 0 {
 			sensors = append(sensors, Sensor{Group: name, Name: "Ventoinha", Kind: "fan", Value: *g.FanRPM, Source: "GPU"})
