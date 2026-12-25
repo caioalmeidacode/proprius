@@ -3,6 +3,8 @@ package hardware
 import (
 	"strings"
 	"testing"
+
+	"proprius/internal/nvml"
 )
 
 const sampleInventory = "\xef\xbb\xbf" + `{"system":{"computer":"DESK","os":"Microsoft Windows 11 Pro","chassis":3,"pcType":1,"secureBoot":true},
@@ -49,11 +51,7 @@ func TestInventoryDecoding(t *testing.T) {
 	}
 }
 
-func TestNvidiaAndCounters(t *testing.T) {
-	g := parseNvidia("NVIDIA GeForce RTX 4070, 52, 37, 2475, 10501, 61.42, 200.00, 30, 2103, 4, 16\r\nNVIDIA X, [N/A], 0, 0, 0, [N/A], [N/A], [N/A], 0, [N/A], [N/A]\r\n")
-	if len(g) != 2 || *g[0].Temp != 52 || g[0].PCIe != "PCIe 4.0 x16" || g[1].Temp != nil || g[1].PCIe != "" {
-		t.Fatalf("nvidia %+v", g)
-	}
+func TestCounterNames(t *testing.T) {
 	if luidOf("pid_1234_luid_0x00000000_0x0000d3e5_phys_0_eng_0_engtype_3D") != "LUID_0X00000000_0X0000D3E5" {
 		t.Fatal("luid parse")
 	}
@@ -78,7 +76,7 @@ func TestEnrichPicksBestTemperatures(t *testing.T) {
 			Sensors:  list[slowSensor]{{Parent: "/amdcpu/0", Name: "Core (Tctl/Tdie)", Type: "Temperature", Value: 63.4}, {Parent: "/amdcpu/0", Name: "Package", Type: "Power", Value: 48.2}}},
 		Disks: list[slowDisk]{{Number: 0, Temperature: 44, Wear: 2}},
 	})
-	m.setNvidia(parseNvidia("NVIDIA GeForce RTX 4070, 55, 90, 2700, 10501, 180.5, 200, 60, 8000, 4, 16"))
+	m.setNvidia([]nvml.Reading{{Name: "NVIDIA GeForce RTX 4070", Temp: ptr(55), Usage: ptr(90)}})
 	l := Live{GPUs: []GPULive{{ID: "g"}}, Disks: []DiskLive{{Number: 0}}}
 	m.enrich(&l)
 	if l.CPU.Temp == nil || *l.CPU.Temp != 63.4 || l.CPU.TempSource != "LibreHardwareMonitor" || l.CPU.Power == nil {

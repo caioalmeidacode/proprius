@@ -95,36 +95,6 @@ func runSlowSensors(set func(slowSensors)) {
 	}
 }
 
-func nvidiaSMI() string {
-	for _, p := range []string{
-		filepath.Join(os.Getenv("SystemRoot"), "System32", "nvidia-smi.exe"),
-		filepath.Join(os.Getenv("ProgramFiles"), "NVIDIA Corporation", "NVSMI", "nvidia-smi.exe"),
-	} {
-		if _, err := os.Stat(p); err == nil {
-			return p
-		}
-	}
-	return ""
-}
-
-func runNvidia(set func([]NvidiaGPU)) {
-	exe := nvidiaSMI()
-	if exe == "" {
-		return
-	}
-	for {
-		ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
-		cmd := exec.CommandContext(ctx, exe, "--query-gpu="+nvidiaQuery, "--format=csv,noheader,nounits")
-		hideWindow(cmd)
-		out, err := cmd.Output()
-		cancel()
-		if err == nil {
-			set(parseNvidia(string(out)))
-		}
-		time.Sleep(2 * time.Second)
-	}
-}
-
 func StopHelpers() {
 	helpers.Lock()
 	defer helpers.Unlock()

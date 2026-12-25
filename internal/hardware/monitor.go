@@ -6,6 +6,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"proprius/internal/nvml"
 )
 
 type Adapter struct {
@@ -159,25 +161,12 @@ type slowSensors struct {
 	Battery *slowBattery   `json:"battery"`
 }
 
-type NvidiaGPU struct {
-	Name     string
-	Temp     *float64
-	Usage    *float64
-	CoreMHz  *float64
-	MemMHz   *float64
-	PowerW   *float64
-	PowerMax *float64
-	FanPct   *float64
-	MemUsed  *float64
-	PCIe     string
-}
-
 type Monitor struct {
 	mu        sync.Mutex
 	inv       Inventory
 	slow      slowSensors
 	slowDisks map[int]slowDisk
-	nvidia    []NvidiaGPU
+	nvidia    []nvml.Reading
 	live      Live
 	events    publisher
 }
@@ -217,7 +206,7 @@ func (m *Monitor) setSlow(s slowSensors) {
 	m.slow = s
 }
 
-func (m *Monitor) setNvidia(g []NvidiaGPU) {
+func (m *Monitor) setNvidia(g []nvml.Reading) {
 	m.mu.Lock()
 	m.nvidia = g
 	m.mu.Unlock()

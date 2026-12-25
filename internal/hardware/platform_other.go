@@ -18,8 +18,6 @@ func runInventoryScript() (rawInventory, error) {
 
 func runSlowSensors(func(slowSensors)) {}
 
-func runNvidia(func([]NvidiaGPU)) {}
-
 func StopHelpers() {}
 
 type sampler struct{}
