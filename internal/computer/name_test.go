@@ -9,7 +9,7 @@ func TestValidate(t *testing.T) {
 			t.Fatalf("%q: %q %v", in, got, err)
 		}
 	}
-	for _, in := range []string{"", "1234", "-pc", "pc-", "meu pc", "computador-grande", "júpiter", "a.b"} {
+	for _, in := range []string{"", "1234", "-pc", "pc-", "my pc", "a-very-long-name", "júpiter", "a.b"} {
 		if _, err := Validate(in); err == nil {
 			t.Fatalf("%q accepted", in)
 		}

@@ -65,9 +65,9 @@ func TestShortName(t *testing.T) {
 		"NVIDIA GeForce GTX 1660":                   "GTX 1660",
 		"AMD Radeon RX 6600":                        "Radeon RX 6600",
 		"AMD Radeon(TM) Graphics":                   "Radeon Graphics",
-		"":                                          "reserva",
+		"":                                          "fallback",
 	} {
-		if got := shortName(in, "reserva"); got != want {
+		if got := shortName(in, "fallback"); got != want {
 			t.Errorf("%q: %q, want %q", in, got, want)
 		}
 	}
