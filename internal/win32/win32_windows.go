@@ -33,6 +33,7 @@ var (
 	ProcSetProcessDpiAwarenessContext    = user32.NewProc("SetProcessDpiAwarenessContext")
 	procGetModuleHandleW                 = kernel32.NewProc("GetModuleHandleW")
 	ProcOpenProcess                      = kernel32.NewProc("OpenProcess")
+	ProcOpenMutexW                       = kernel32.NewProc("OpenMutexW")
 	ProcCloseHandle                      = kernel32.NewProc("CloseHandle")
 	ProcGlobalMemoryStatusEx             = kernel32.NewProc("GlobalMemoryStatusEx")
 	ProcK32GetPerformanceInfo            = kernel32.NewProc("K32GetPerformanceInfo")

@@ -19,7 +19,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-const S = { inv: null, live: null, pc: null, fan: null, route: localStorage.getItem("pr_route") || "overview", hist: {} };
+const S = { inv: null, live: null, pc: null, route: localStorage.getItem("pr_route") || "overview", hist: {} };
 const HIST = 90;
 let BINDS = [];
 
@@ -424,7 +424,6 @@ function gpuHTML(i) {
       ${tile("Ventoinha", () => L().fanRPM ? nf(L().fanRPM) + " RPM" : L().fanPct != null ? pct(L().fanPct) : "—", null, null, () => g.maxFanRPM ? `máx. ${nf(g.maxFanRPM)} RPM` : "", 5)}
       ${tile("Energia", () => L().powerW != null ? nf(L().powerW, 1) + " W" : L().powerPct != null ? pct(L().powerPct, 1) : "—", "gpu." + g.id + ".power", null, () => L().powerMax ? `limite ${nf(L().powerMax)} W` : "", 6)}
     </div>
-    ${/nvidia/i.test(g.vendor + " " + g.name) ? `<div class="panel fan-panel" style="--i:0"><h3>Controle da ventoinha <span class="sub">neste computador</span></h3>${bindText(() => fanHead(), true, "")}${fanControls()}${bindText(() => fanInfo(g), true, "")}</div>` : ""}
     <div class="cols">
       <div class="panel" style="--i:0"><h3>Motores</h3>${bindText(() => {
         const e = L().engines || {};
@@ -440,95 +439,6 @@ function gpuHTML(i) {
       ])}</div>
     </div>`;
 }
-
-function fanState(f) {
-  if (!f.enabled) return "Desligado: a placa usa o controle de fábrica";
-  if (f.error) return `Ativo, com erro: ${f.error}`;
-  return f.running ? "Ativo, inicia junto com o Windows" : "Ativo, iniciando…";
-}
-
-const curveText = c => c.map(p => `${nf(p.pct)}% a ${nf(p.temp)} °C`).join(" · ");
-
-function fanHead() {
-  const f = S.fan;
-  if (!f) return `<div class="empty-note">Lendo…</div>`;
-  if (!f.available) return `<div class="empty-note">Driver da NVIDIA não encontrado.</div>`;
-  return `<div class="fan-row"><p>Mantém a ventoinha sempre girando, no mínimo ${nf(f.curve[0].pct)}%, e acelera com a temperatura. As escolhas ficam salvas só neste computador e valem até você mudar.</p>
-    <button class="btn ${f.enabled ? "" : "primary"}" data-fan="${f.enabled ? 0 : 1}">${svg("fan")}${f.enabled ? "Desativar" : "Ativar"}</button></div>`;
-}
-
-function fanControls() {
-  const f = S.fan;
-  if (!f?.available) return "";
-  return `<div class="fan-ctl">
-    <div class="fan-field"><span>Modo</span><div class="seg">
-      <button class="btn sm ${f.mode === "normal" ? "on" : ""}" data-fan-mode="normal">Normal</button>
-      <button class="btn sm ${f.mode === "gaming" ? "on" : ""}" data-fan-mode="gaming">${svg("bolt")}Gaming</button>
-    </div></div>
-    <div class="fan-field"><span>Temperatura alvo</span>
-      <input class="fan-limit" id="fan-target" type="number" min="60" max="95" step="1" placeholder="de fábrica" value="${f.target || ""}"><span>°C</span>
-      <button class="btn sm" id="fan-target-save">${svg("check")}Salvar</button>
-    </div>
-  </div>`;
-}
-
-function fanInfo(g) {
-  const f = S.fan;
-  if (!f?.available) return "";
-  const cur = f.gpus.find(x => x.name === g.name) || f.gpus[0];
-  return `${cur?.thermalNote ? warn(esc(cur.thermalNote)) : ""}
-    ${kv([["Estado", fanState(f)], ["Agora", cur ? `${temp(cur.temp)} · alvo ${pct(cur.target)}` : null], ["Ventoinhas", cur && cur.fans.length ? cur.fans.map(v => pct(v)).join(" · ") : null],
-    ["Curva", f.mode === "gaming" ? `Gaming: ${curveText(f.gaming)}` : curveText(f.curve)],
-    ["Temperatura alvo", fanTarget(f, cur)]])}`;
-}
-
-function fanTarget(f, cur) {
-  const range = cur?.thermalMax ? `, a placa aceita de ${nf(cur.thermalMin)} a ${nf(cur.thermalMax)} °C` : "";
-  if (!f.enabled) return f.target ? `${nf(f.target)} °C ao ativar o controle` : "De fábrica";
-  if (!cur?.thermal) return f.target ? `${nf(f.target)} °C` : "De fábrica";
-  return `${nf(cur.thermal)} °C${f.target ? "" : " (de fábrica)"}${range}`;
-}
-
-function syncFanControls() {
-  $$("[data-fan-mode]").forEach(b => b.classList.toggle("on", b.dataset.fanMode === S.fan?.mode));
-}
-
-async function setFan(change, done) {
-  try {
-    S.fan = await api("POST", "/api/fan", change);
-    updateBinds();
-    syncFanControls();
-    if (S.fan.warning) toast(S.fan.warning, "error", 8000);
-    else if (done) toast(done);
-  } catch (e) { toast(e.message, "error"); }
-}
-
-async function loadFan() {
-  try { S.fan = await api("GET", "/api/fan"); updateBinds(); } catch { }
-}
-
-document.addEventListener("click", e => {
-  const b = e.target.closest("[data-fan]");
-  if (b && !b.disabled) {
-    const on = b.dataset.fan === "1";
-    b.disabled = true;
-    setFan({ enabled: on }, on ? "Controle ativado neste computador." : "Controle desativado neste computador.").finally(() => b.disabled = false);
-    return;
-  }
-  const m = e.target.closest("[data-fan-mode]");
-  if (m && m.dataset.fanMode !== S.fan?.mode) {
-    const gaming = m.dataset.fanMode === "gaming";
-    setFan({ mode: m.dataset.fanMode }, gaming ? "Modo gaming: ventoinhas mais rápidas." : "Modo normal.");
-    return;
-  }
-  if (e.target.closest("#fan-target-save")) {
-    const v = $("#fan-target").value.trim();
-    const target = v === "" ? 0 : +v;
-    setFan({ target }, target ? `Temperatura alvo: ${nf(target)} °C.` : "Temperatura alvo de fábrica.");
-  }
-});
-document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "fan-target") $("#fan-target-save")?.click(); });
-setInterval(() => { if (S.route.startsWith("gpu")) loadFan(); }, 2000);
 
 function memoryHTML() {
   const m = S.inv.memory;
@@ -739,7 +649,6 @@ window.addEventListener("resize", () => drawSparks());
     if (inv.ready) S.inv = inv;
   } catch (e) { toast(e.message, "error", 8000); }
   try { S.pc = await api("GET", "/api/computer"); } catch { }
-  await loadFan();
   render();
   connect();
 })();
