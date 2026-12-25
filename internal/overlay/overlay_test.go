@@ -49,9 +49,9 @@ func TestBuildUsesDedicatedCardAndShortNames(t *testing.T) {
 	}
 }
 
-func TestBuildHidesUntrustedTemperatureAndMissingGame(t *testing.T) {
+func TestBuildHidesMissingTemperatureAndGame(t *testing.T) {
 	inv, live, _ := sample()
-	live.CPU.TempSource = hardware.SourceACPI
+	live.CPU.Temp = nil
 	p := Build(inv, live, nil)
 	if p.Game != nil || p.Blocks[1].Rows[0].Label != "Clock" {
 		t.Fatalf("%+v", p)

@@ -30,7 +30,7 @@ Graphics lists render adapters only: software adapters such as the Microsoft Bas
 | --- | --- |
 | Game | FPS and frame time of the last second, a graph of the last 120 frames; 1% low, minimum, average and maximum of the last minute. Shown while the window in front presents at least 5 frames per second |
 | Graphics | Usage, temperature, core and memory clocks, VRAM, power; the dedicated card when there is one |
-| Processor | Usage, temperature (LibreHardwareMonitor only, ACPI zones are left out), clock, power |
+| Processor | Usage, temperature (when a processor sensor is available), clock, power |
 | Memory | Load, used and total |
 
 The panel is a topmost layered window drawn with `UpdateLayeredWindow`, twice per second. Nothing is injected into the game, so it does not appear over exclusive fullscreen: use borderless or windowed mode.
@@ -55,7 +55,7 @@ Earlier builds could drive the NVIDIA fans from a `Proprius` scheduled task. The
 
 ## Processor temperature
 
-CPU core temperature needs a kernel driver that Windows does not ship. Proprius reads it from LibreHardwareMonitor when that app is open and falls back to ACPI thermal zones.
+CPU core temperature needs a kernel driver that Windows does not ship. Proprius reads it from LibreHardwareMonitor when that app is open. ACPI thermal zones are listed under the sensors but never used for the processor: many boards report a fixed value there.
 
 ## Requirements
 

@@ -109,7 +109,7 @@ func gpuBlock(inv hardware.Inventory, live hardware.Live) (Block, bool) {
 
 func cpuBlock(inv hardware.Inventory, live hardware.Live) Block {
 	b := Block{Name: shortName(inv.CPU.Name, "Processador"), Lead: percent(live.CPU.Usage), Fill: live.CPU.Usage / 100}
-	if live.CPU.Temp != nil && live.CPU.TempSource != hardware.SourceACPI {
+	if live.CPU.Temp != nil {
 		b.Rows = append(b.Rows, Row{"Temperatura", decimal(*live.CPU.Temp, 0) + " °C"})
 	}
 	if live.CPU.MHz > 0 {

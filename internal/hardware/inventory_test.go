@@ -93,6 +93,19 @@ func TestEnrichPicksBestTemperatures(t *testing.T) {
 	}
 }
 
+func TestThermalZoneIsNotTheProcessor(t *testing.T) {
+	m := &Monitor{slowDisks: map[int]slowDisk{}}
+	m.setSlow(slowSensors{Zones: list[slowZone]{{Name: `ACPI\ThermalZone\TZ10_0`, Celsius: 16.9}}})
+	var l Live
+	m.enrich(&l)
+	if l.CPU.Temp != nil || l.CPU.TempSource != "" {
+		t.Fatalf("board zone shown as the processor: %+v", l.CPU)
+	}
+	if len(l.Sensors) != 1 || l.Sensors[0].Group != "ACPI" {
+		t.Fatalf("zone missing from the sensors: %+v", l.Sensors)
+	}
+}
+
 func TestMergeGPUsDropsUnnamedAdapters(t *testing.T) {
 	got := mergeGPUs(nil, []Adapter{{LUID: "a", Name: "NVIDIA GeForce GTX 1660", Dedicated: 6 << 30}, {LUID: "b", Shared: 16 << 30}})
 	if len(got) != 1 || got[0].ID != "a" {

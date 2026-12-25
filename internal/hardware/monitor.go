@@ -10,8 +10,6 @@ import (
 	"proprius/internal/nvml"
 )
 
-const SourceACPI = "ACPI"
-
 type Adapter struct {
 	LUID      string
 	Name      string
@@ -401,15 +399,6 @@ func cpuTemperature(s slowSensors, hw map[string]slowHardware) (*float64, string
 		if len(temps) > 0 {
 			return ptr(round1(temps[0].Value)), s.Monitor.Source
 		}
-	}
-	best := 0.0
-	for _, z := range s.Zones {
-		if z.Celsius > best && z.Celsius < 150 {
-			best = z.Celsius
-		}
-	}
-	if best > 0 {
-		return ptr(best), SourceACPI
 	}
 	return nil, ""
 }
