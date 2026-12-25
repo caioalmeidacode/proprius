@@ -9,5 +9,6 @@ type Reading struct {
 	PowerW   *float64
 	PowerMax *float64
 	FanPct   *float64
+	MemUsed  *float64
 	PCIe     string
 }

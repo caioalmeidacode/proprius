@@ -52,8 +52,11 @@ func TestInventoryDecoding(t *testing.T) {
 }
 
 func TestCounterNames(t *testing.T) {
-	if luidOf("pid_1234_luid_0x00000000_0x0000d3e5_phys_0_eng_0_engtype_3D") != "LUID_0X00000000_0X0000D3E5" {
-		t.Fatal("luid parse")
+	if luidOf("pid_1234_luid_0x00000000_0x0000d3e5_phys_0_eng_0_engtype_3D") != luidKey(0, 0xD3E5) {
+		t.Fatal("engine counter does not match the adapter")
+	}
+	if luidOf("luid_0x00000001_0x0000c1a0_phys_0") != luidKey(1, 0xC1A0) {
+		t.Fatal("memory counter does not match the adapter")
 	}
 	if _, c, ok := coreIndex("0,7"); !ok || c != 7 {
 		t.Fatal("core parse")
@@ -76,13 +79,13 @@ func TestEnrichPicksBestTemperatures(t *testing.T) {
 			Sensors:  list[slowSensor]{{Parent: "/amdcpu/0", Name: "Core (Tctl/Tdie)", Type: "Temperature", Value: 63.4}, {Parent: "/amdcpu/0", Name: "Package", Type: "Power", Value: 48.2}}},
 		Disks: list[slowDisk]{{Number: 0, Temperature: 44, Wear: 2}},
 	})
-	m.setNvidia([]nvml.Reading{{Name: "NVIDIA GeForce RTX 4070", Temp: ptr(55), Usage: ptr(90)}})
+	m.setNvidia([]nvml.Reading{{Name: "NVIDIA GeForce RTX 4070", Temp: ptr(55), Usage: ptr(90), MemUsed: ptr(5 << 30)}})
 	l := Live{GPUs: []GPULive{{ID: "g"}}, Disks: []DiskLive{{Number: 0}}}
 	m.enrich(&l)
 	if l.CPU.Temp == nil || *l.CPU.Temp != 63.4 || l.CPU.TempSource != "LibreHardwareMonitor" || l.CPU.Power == nil {
 		t.Fatalf("cpu %+v", l.CPU)
 	}
-	if l.GPUs[0].Temp == nil || *l.GPUs[0].Temp != 55 || l.GPUs[0].Usage != 90 {
+	if l.GPUs[0].Temp == nil || *l.GPUs[0].Temp != 55 || l.GPUs[0].Usage != 90 || l.GPUs[0].VRAMUsed != 5<<30 {
 		t.Fatalf("gpu %+v", l.GPUs[0])
 	}
 	if l.Disks[0].Temp == nil || *l.Disks[0].Temp != 44 {

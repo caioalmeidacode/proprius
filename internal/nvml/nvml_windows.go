@@ -126,6 +126,11 @@ func (l *Library) Read() ([]Reading, error) {
 			u := float64(use.gpu)
 			r.Usage = &u
 		}
+		var memory struct{ total, free, used uint64 }
+		if l.call("nvmlDeviceGetMemoryInfo", c.handle, uintptr(unsafe.Pointer(&memory))) == nil {
+			u := float64(memory.used)
+			r.MemUsed = &u
+		}
 		gen := l.value("nvmlDeviceGetCurrPcieLinkGeneration", 1, c.handle)
 		width := l.value("nvmlDeviceGetCurrPcieLinkWidth", 1, c.handle)
 		if gen != nil && width != nil {

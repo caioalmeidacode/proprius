@@ -3,6 +3,7 @@ package hardware
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"strconv"
 	"strings"
 )
@@ -20,6 +21,10 @@ func coreIndex(name string) (int, int, bool) {
 	gi, e1 := strconv.Atoi(g)
 	ci, e2 := strconv.Atoi(c)
 	return gi, ci, e1 == nil && e2 == nil
+}
+
+func luidKey(high, low uint32) string {
+	return fmt.Sprintf("LUID_0X%08X_0X%08X", high, low)
 }
 
 func luidOf(instance string) string {

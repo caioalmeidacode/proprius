@@ -329,6 +329,9 @@ func (m *Monitor) enrich(l *Live) {
 				g.MemMHz = nv.MemMHz
 			}
 			g.PowerW, g.PowerMax, g.FanPct, g.PCIe = nv.PowerW, nv.PowerMax, nv.FanPct, nv.PCIe
+			if nv.MemUsed != nil {
+				g.VRAMUsed = uint64(*nv.MemUsed)
+			}
 			if nv.Usage != nil && *nv.Usage > g.Usage {
 				g.Usage = *nv.Usage
 			}
