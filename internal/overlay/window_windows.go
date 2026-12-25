@@ -25,8 +25,6 @@ const (
 	exLayered   = 0x00080000
 	exNoFocus   = 0x08000000
 	swShowNA    = 8
-	swpKeep     = 0x0001 | 0x0002 | 0x0010
-	hwndTopmost = ^uintptr(0)
 	ulwAlpha    = 2
 	acSrcAlpha  = 1
 	pmRemove    = 1
@@ -88,7 +86,9 @@ func foregroundProcess() uint32 {
 	return pid
 }
 
-func show(ready chan<- error, quit <-chan struct{}, panel func() Panel) {
+func processPath(pid uint32) string { return win32.ProcessPath(pid) }
+
+func show(ready chan<- error, quit <-chan struct{}, panel func(covered bool) Panel) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	hwnd, err := createWindow()
@@ -103,7 +103,7 @@ func show(ready chan<- error, quit <-chan struct{}, panel func() Panel) {
 		ready <- err
 		return
 	}
-	last := panel()
+	last := panel(false)
 	if err := paint(hwnd, glyphs, Draw(glyphs, last)); err != nil {
 		ready <- err
 		return
@@ -111,6 +111,7 @@ func show(ready chan<- error, quit <-chan struct{}, panel func() Panel) {
 	win32.ProcShowWindow.Call(hwnd, swShowNA)
 	ready <- nil
 
+	stack := stacking{self: hwnd}
 	redraw, messages := time.NewTicker(tick), time.NewTicker(pump)
 	defer redraw.Stop()
 	defer messages.Stop()
@@ -126,9 +127,12 @@ func show(ready chan<- error, quit <-chan struct{}, panel func() Panel) {
 				}
 				win32.ProcDispatchMessageW.Call(win32.PtrOf(&m))
 			}
+			if stack.changed() {
+				stack.raise()
+			}
 		case <-redraw.C:
-			win32.ProcSetWindowPos.Call(hwnd, hwndTopmost, 0, 0, 0, 0, swpKeep)
-			if next := panel(); !reflect.DeepEqual(next, last) && paint(hwnd, glyphs, Draw(glyphs, next)) == nil {
+			covered := stack.raise()
+			if next := panel(covered); !reflect.DeepEqual(next, last) && paint(hwnd, glyphs, Draw(glyphs, next)) == nil {
 				last = next
 			}
 		}

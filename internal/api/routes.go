@@ -95,6 +95,15 @@ func Register(mux *http.ServeMux, token string, monitor *hardware.Monitor, event
 		server.WriteJSON(w, st)
 	}))
 
+	mux.HandleFunc("POST /api/overlay/fix", auth(func(w http.ResponseWriter, r *http.Request) {
+		st, err := screen.Fix()
+		if err != nil {
+			server.WriteError(w, 500, err.Error())
+			return
+		}
+		server.WriteJSON(w, st)
+	}))
+
 	mux.HandleFunc("GET /api/events", auth(func(w http.ResponseWriter, r *http.Request) {
 		fl, ok := w.(http.Flusher)
 		if !ok {

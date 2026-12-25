@@ -251,11 +251,13 @@ function renderSidebar() {
     sb.innerHTML = `
       <div class="brand"><canvas id="logo"></canvas><div class="word">Proprius</div></div>
       <button class="overlay-toggle" id="overlay" role="switch" title="Mostra FPS, vídeo, processador e memória no canto da tela">${svg("overlay")}<span>Monitor na tela</span><i></i></button>
+      <button class="overlay-note" id="overlay-note" hidden>${svg("info")}<span></span></button>
       <div class="nav-label">Peças</div>
       <nav class="nav" id="nav"></nav>
       <div class="side-bottom" id="sb-stats"></div>`;
     Chip.attach($("#logo"), { line: 1, scale: 2.2 });
     $("#overlay").onclick = toggleOverlay;
+    $("#overlay-note").onclick = blockedDialog;
     syncOverlay();
   }
   $("#nav").innerHTML = routes().map(r => `<button class="nav-item ${S.route === r.id ? "active" : ""}" data-go="${r.id}">
@@ -270,8 +272,41 @@ function renderSidebar() {
 
 function syncOverlay() {
   const b = $("#overlay");
-  if (b) b.setAttribute("aria-checked", String(S.overlay.active));
+  if (!b) return;
+  b.setAttribute("aria-checked", String(S.overlay.active));
+  const note = $("#overlay-note"), blocked = S.overlay.blocked;
+  note.hidden = !blocked;
+  if (blocked) $("span", note).textContent = `Não apareceu em ${blocked.name}`;
 }
+
+const BLOCKED = {
+  optimizations: ["As otimizações de tela cheia do Windows estão desligadas. Sem elas, o jogo toma a tela só para si e o Windows não mostra nada por cima.", "O Proprius pode voltar ao padrão do Windows, com elas ligadas. Se foram desligadas para todos os jogos, voltam em todos. Depois feche e abra o jogo."],
+  borderless: ["O jogo está em tela cheia exclusiva: ele toma a tela só para si e o Windows não mostra nada por cima.", "Nas opções de vídeo do jogo, troque para janela sem bordas ou tela cheia em janela."],
+  driver: ["O jogo usa OpenGL ou Vulkan e o driver o colocou em tela cheia exclusiva, onde o Windows não mostra nada por cima.", "No Painel de Controle da NVIDIA, em Gerenciar as configurações 3D, procure a opção de apresentação Vulkan/OpenGL e escolha a que cita DXGI Swapchain. Ou use janela sem bordas no jogo."],
+  none: ["A janela dele fica acima de todas as outras e não deixou o monitor passar na frente.", "Se o programa tiver janela sem bordas ou a opção de não ficar sempre no topo, use essa."],
+};
+
+function blockedDialog() {
+  const b = S.overlay.blocked;
+  if (!b) return;
+  const [why, how] = BLOCKED[b.fix];
+  const fixable = b.fix === "optimizations";
+  dialog(`<h3>O monitor não apareceu em ${esc(b.name)}</h3>
+    <div class="dlg-sub">${why}</div><div class="dlg-sub">${how}</div><div class="dlg-err" id="fix-err"></div>
+    <div class="dlg-acts"><button class="btn ${fixable ? "ghost" : "primary"}" data-close>${fixable ? "Agora não" : "Entendi"}</button>${fixable ? `<button class="btn primary" id="fix-go">${svg("check")}Religar</button>` : ""}</div>`, (el, close) => {
+    const go = $("#fix-go", el);
+    if (go) go.onclick = async () => {
+      go.disabled = true;
+      try { S.overlay = await api("POST", "/api/overlay/fix"); syncOverlay(); close(); toast(`Pronto. Feche e abra ${b.name}.`); }
+      catch (e) { $("#fix-err", el).textContent = e.message; go.disabled = false; }
+    };
+  });
+}
+
+setInterval(async () => {
+  if (!S.overlay.active || document.hidden) return;
+  try { S.overlay = await api("GET", "/api/overlay"); syncOverlay(); } catch { }
+}, 3000);
 
 async function toggleOverlay() {
   const b = $("#overlay");
@@ -279,7 +314,7 @@ async function toggleOverlay() {
   try {
     S.overlay = await api("POST", "/api/overlay", { active: !S.overlay.active });
     if (S.overlay.warning) toast(S.overlay.warning, "error", 8000);
-    else if (S.overlay.active) toast("Ativo no canto da tela. Pode minimizar o Proprius. No jogo, use janela sem bordas.", "info", 7000);
+    else if (S.overlay.active) toast("Ativo no canto da tela. Pode minimizar o Proprius.", "info", 7000);
   } catch (e) { toast(e.message, "error", 8000); }
   b.disabled = false;
   syncOverlay();

@@ -11,7 +11,8 @@ type source uint8
 
 const (
 	sourceKernel source = iota
-	sourceAPI
+	sourceD3D9
+	sourceDXGI
 )
 
 const (
@@ -34,6 +35,11 @@ type track struct {
 	seen  time.Time
 }
 
+type route struct {
+	direct   time.Time
+	composed time.Time
+}
+
 type Stats struct {
 	FPS    float64
 	MS     float64
@@ -42,16 +48,20 @@ type Stats struct {
 	Avg    float64
 	Max    float64
 	Recent []float64
+
+	Exclusive bool
+	Direct3D  bool
 }
 
 type tracker struct {
 	mu     sync.Mutex
 	tracks map[stream]*track
+	routes map[uint32]*route
 	now    func() time.Time
 }
 
 func newTracker() *tracker {
-	return &tracker{tracks: map[stream]*track{}, now: time.Now}
+	return &tracker{tracks: map[stream]*track{}, routes: map[uint32]*route{}, now: time.Now}
 }
 
 func (t *tracker) add(s stream, at int64) {
@@ -69,8 +79,33 @@ func (t *tracker) add(s stream, at int64) {
 	tr.times = append(tr.times, at)
 }
 
+func (t *tracker) present(pid uint32, direct bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	r := t.routes[pid]
+	if r == nil {
+		r = &route{}
+		t.routes[pid] = r
+	}
+	if direct {
+		r.direct = t.now()
+	} else {
+		r.composed = t.now()
+	}
+}
+
+func (t *tracker) exclusive(pid uint32) bool {
+	r := t.routes[pid]
+	return r != nil && t.now().Sub(r.direct) < staleAfter && t.now().Sub(r.composed) > staleAfter
+}
+
 func (t *tracker) prune() {
 	now := t.now()
+	for pid, r := range t.routes {
+		if now.Sub(r.direct) > staleAfter && now.Sub(r.composed) > staleAfter {
+			delete(t.routes, pid)
+		}
+	}
 	for s, tr := range t.tracks {
 		if now.Sub(tr.seen) > history/ticksPerSecond*time.Second {
 			delete(t.tracks, s)
@@ -106,7 +141,9 @@ func (t *tracker) stats(pid uint32) (Stats, bool) {
 	if best == nil {
 		return Stats{}, false
 	}
-	return summarize(best.times), true
+	s := summarize(best.times)
+	s.Exclusive, s.Direct3D = t.exclusive(pid), bestSource != sourceKernel
+	return s, true
 }
 
 func lastSecond(times []int64) []int64 {

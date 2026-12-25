@@ -33,7 +33,17 @@ Graphics lists render adapters only: software adapters such as the Microsoft Bas
 | Processor | Usage, temperature (when a processor sensor is available), clock, power |
 | Memory | Load, used and total |
 
-The panel is a topmost layered window drawn with `UpdateLayeredWindow`, twice per second. Nothing is injected into the game, so it does not appear over exclusive fullscreen: use borderless or windowed mode.
+The panel is a topmost layered window drawn with `UpdateLayeredWindow`, twice per second. Nothing is injected into the game. Each component has its own hue for the name, usage and bar, over a nearly opaque background; the hues keep apart for the common forms of colour blindness.
+
+It goes back above the window in front whenever that window changes, and checks its place on every redraw: if the front window is still above it, it leaves and re-enters the topmost group, then asks Windows to put that window right below it, at most five times.
+
+Exclusive fullscreen is the exception: the game owns the display and Windows composes nothing over it. Proprius recognizes it (the game sends flips to `DxgKrnl` with no composition history) and shows *Não apareceu em* under the switch, with the way out:
+
+| Cause | Way out |
+| --- | --- |
+| Fullscreen optimizations off (`AppCompatFlags\Layers` or `GameConfigStore`) | *Religar* restores the Windows default |
+| OpenGL or Vulkan driver path | NVIDIA setting that presents through a DXGI swapchain |
+| Any other | Borderless mode in the game |
 
 FPS comes from an ETW session named `Proprius Frames`:
 
@@ -42,6 +52,7 @@ FPS comes from an ETW session named `Proprius Frames`:
 | `Microsoft-Windows-DXGI` | 42, 55 | Direct3D 10 to 12 |
 | `Microsoft-Windows-D3D9` | 1 | Direct3D 9 |
 | `Microsoft-Windows-DxgKrnl` | 184 | OpenGL and Vulkan |
+| `Microsoft-Windows-DxgKrnl` | 168, 252, 171 | Exclusive fullscreen detection |
 
 The text is drawn from glyph atlases of the Geist fonts, one per screen scale. Regenerate `internal/overlay/glyphs/` (Python with `fonttools`, `brotli` and `pillow`) with:
 
@@ -107,6 +118,7 @@ go run tools/winres/main.go
 | `internal/computer/` | Computer name: validation, pending name, rename and restart |
 | `internal/hardware/` | CPUID decoding, inventory model, native and CIM collection, live sampling, sensors and parsers; `*_windows.go` for PDH, D3DKMT, topology and displays, `platform_other.go` for tests on other systems |
 | `internal/frames/` | FPS: ETW session, per-process frame history and statistics |
+| `internal/fullscreen/` | Windows fullscreen optimizations: state and restore |
 | `internal/overlay/` | On-screen monitor: panel content, drawing, glyph atlases, window |
 | `internal/pawnio/` | PawnIO device, setup and the signed `AMDFamily17` module |
 | `internal/server/` | Local listener, JSON responses and the event hub |

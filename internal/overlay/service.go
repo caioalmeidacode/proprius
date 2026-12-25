@@ -17,19 +17,21 @@ type Source interface {
 }
 
 type Status struct {
-	Active  bool   `json:"active"`
-	Warning string `json:"warning,omitempty"`
+	Active  bool     `json:"active"`
+	Warning string   `json:"warning,omitempty"`
+	Blocked *Blocked `json:"blocked,omitempty"`
 }
 
 type Service struct {
 	source  Source
+	watcher *watcher
 	mu      sync.Mutex
 	quit    chan struct{}
 	done    chan struct{}
 	warning string
 }
 
-func New(source Source) *Service { return &Service{source: source} }
+func New(source Source) *Service { return &Service{source: source, watcher: newWatcher()} }
 
 func (s *Service) Status() Status {
 	s.mu.Lock()
@@ -38,7 +40,7 @@ func (s *Service) Status() Status {
 }
 
 func (s *Service) status() Status {
-	return Status{Active: s.quit != nil, Warning: s.warning}
+	return Status{Active: s.quit != nil, Warning: s.warning, Blocked: s.watcher.blocked()}
 }
 
 func (s *Service) Set(active bool) (Status, error) {
@@ -60,7 +62,7 @@ func (s *Service) Set(active bool) (Status, error) {
 		if meter != nil {
 			defer meter.Stop()
 		}
-		show(ready, quit, func() Panel { return s.panel(meter) })
+		show(ready, quit, func(covered bool) Panel { return s.panel(meter, covered) })
 	}()
 	if err := <-ready; err != nil {
 		<-done
@@ -73,12 +75,19 @@ func (s *Service) Set(active bool) (Status, error) {
 	return s.status(), nil
 }
 
-func (s *Service) panel(meter *frames.Meter) Panel {
+func (s *Service) Fix() (Status, error) {
+	err := s.watcher.fix()
+	return s.Status(), err
+}
+
+func (s *Service) panel(meter *frames.Meter, covered bool) Panel {
 	var stats *frames.Stats
+	pid := foregroundProcess()
 	if meter != nil {
-		if st, ok := meter.Stats(foregroundProcess()); ok {
+		if st, ok := meter.Stats(pid); ok {
 			stats = &st
 		}
 	}
+	s.watcher.observe(processPath(pid), stats, covered)
 	return Build(s.source.Inventory(), s.source.Live(), stats)
 }

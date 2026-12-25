@@ -37,6 +37,11 @@ var (
 	ProcDestroyWindow                    = user32.NewProc("DestroyWindow")
 	ProcUpdateLayeredWindow              = user32.NewProc("UpdateLayeredWindow")
 	ProcSetWindowPos                     = user32.NewProc("SetWindowPos")
+	ProcGetWindow                        = user32.NewProc("GetWindow")
+	ProcGetWindowRect                    = user32.NewProc("GetWindowRect")
+	ProcQueryFullProcessImageNameW       = kernel32.NewProc("QueryFullProcessImageNameW")
+	ProcRegSetValueExW                   = advapi32.NewProc("RegSetValueExW")
+	ProcRegDeleteValueW                  = advapi32.NewProc("RegDeleteValueW")
 	ProcPeekMessageW                     = user32.NewProc("PeekMessageW")
 	ProcDispatchMessageW                 = user32.NewProc("DispatchMessageW")
 	ProcGetForegroundWindow              = user32.NewProc("GetForegroundWindow")
@@ -140,4 +145,18 @@ func Utf16At(b []byte, off, chars int) string {
 		u[i] = uint16(b[off+2*i]) | uint16(b[off+2*i+1])<<8
 	}
 	return syscall.UTF16ToString(u)
+}
+
+func ProcessPath(pid uint32) string {
+	h, _, _ := ProcOpenProcess.Call(ProcessQueryLimitedInfo, 0, uintptr(pid))
+	if h == 0 {
+		return ""
+	}
+	defer ProcCloseHandle.Call(h)
+	buf := make([]uint16, 1024)
+	size := uint32(len(buf))
+	if r, _, _ := ProcQueryFullProcessImageNameW.Call(h, 0, PtrOf(&buf[0]), PtrOf(&size)); r == 0 {
+		return ""
+	}
+	return syscall.UTF16ToString(buf[:size])
 }

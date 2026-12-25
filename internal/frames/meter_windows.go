@@ -32,6 +32,9 @@ const (
 	dxgiPresentOverlay = 55
 	d3d9Present        = 1
 	kernelPresent      = 184
+	kernelFlip         = 168
+	kernelFlipOverlay  = 252
+	kernelHistory      = 171
 	keywordEvents      = 0x2
 	keywordKernel      = 0x8000000
 	header32Bit        = 0x20
@@ -82,7 +85,7 @@ type eventIDFilter struct {
 	in       uint8
 	reserved uint8
 	count    uint16
-	ids      [2]uint16
+	ids      [4]uint16
 }
 
 type filterDescriptor struct {
@@ -165,7 +168,7 @@ func onEvent(e *eventRecord) uintptr {
 	if t == nil {
 		return 0
 	}
-	s := stream{pid: e.processID, source: sourceAPI}
+	s := stream{pid: e.processID, source: sourceDXGI}
 	switch {
 	case e.provider == providerDXGI && (e.id == dxgiPresent || e.id == dxgiPresentOverlay):
 		if e.userData == nil {
@@ -177,8 +180,15 @@ func onEvent(e *eventRecord) uintptr {
 		}
 		s.chain = chain
 	case e.provider == providerD3D9 && e.id == d3d9Present:
+		s.source = sourceD3D9
 	case e.provider == providerKernel && e.id == kernelPresent:
 		s.source = sourceKernel
+	case e.provider == providerKernel && (e.id == kernelFlip || e.id == kernelFlipOverlay):
+		t.present(e.processID, true)
+		return 0
+	case e.provider == providerKernel && e.id == kernelHistory:
+		t.present(e.processID, false)
+		return 0
 	default:
 		return 0
 	}
@@ -239,7 +249,7 @@ func Start() (*Meter, error) {
 	}{
 		{&providerDXGI, keywordEvents, []uint16{dxgiPresent, dxgiPresentOverlay}},
 		{&providerD3D9, keywordEvents, []uint16{d3d9Present}},
-		{&providerKernel, keywordKernel, []uint16{kernelPresent}},
+		{&providerKernel, keywordKernel, []uint16{kernelPresent, kernelFlip, kernelFlipOverlay, kernelHistory}},
 	} {
 		if err := enable(m.session, p.id, p.keyword, p.events...); err != nil {
 			failed = err
