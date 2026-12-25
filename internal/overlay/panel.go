@@ -2,7 +2,6 @@ package overlay
 
 import (
 	"fmt"
-	"image/color"
 	"strings"
 
 	"proprius/internal/frames"
@@ -15,7 +14,6 @@ type Row struct {
 }
 
 type Block struct {
-	Hue  color.NRGBA
 	Name string
 	Lead string
 	Fill float64
@@ -90,9 +88,12 @@ func gpuBlock(inv hardware.Inventory, live hardware.Live) (Block, bool) {
 	if !ok {
 		return Block{}, false
 	}
-	b := Block{Hue: hueGraphics, Name: shortName(g.Name, "Placa de vídeo"), Lead: percent(l.Usage), Fill: l.Usage / 100}
+	b := Block{Name: shortName(g.Name, "Placa de vídeo"), Lead: percent(l.Usage), Fill: l.Usage / 100}
 	if l.Temp != nil {
 		b.Rows = append(b.Rows, Row{"Temperatura", decimal(*l.Temp, 0) + " °C"})
+	}
+	if l.Hotspot != nil {
+		b.Rows = append(b.Rows, Row{"Hotspot", decimal(*l.Hotspot, 0) + " °C"})
 	}
 	if l.CoreMHz != nil {
 		b.Rows = append(b.Rows, Row{"Clock", decimal(*l.CoreMHz, 0) + " MHz"})
@@ -110,7 +111,7 @@ func gpuBlock(inv hardware.Inventory, live hardware.Live) (Block, bool) {
 }
 
 func cpuBlock(inv hardware.Inventory, live hardware.Live) Block {
-	b := Block{Hue: hueProcessor, Name: shortName(inv.CPU.Name, "Processador"), Lead: percent(live.CPU.Usage), Fill: live.CPU.Usage / 100}
+	b := Block{Name: shortName(inv.CPU.Name, "Processador"), Lead: percent(live.CPU.Usage), Fill: live.CPU.Usage / 100}
 	if live.CPU.Temp != nil {
 		b.Rows = append(b.Rows, Row{"Temperatura", decimal(*live.CPU.Temp, 0) + " °C"})
 	}
@@ -125,7 +126,7 @@ func cpuBlock(inv hardware.Inventory, live hardware.Live) Block {
 
 func memoryBlock(live hardware.Live) Block {
 	m := live.Memory
-	return Block{Hue: hueMemory, Name: "Memória RAM", Lead: percent(m.Load), Fill: m.Load / 100, Rows: []Row{{"Em uso", gigabytes(m.Used, m.Total)}}}
+	return Block{Name: "Memória RAM", Lead: percent(m.Load), Fill: m.Load / 100, Rows: []Row{{"Em uso", gigabytes(m.Used, m.Total)}}}
 }
 
 func gameOf(s frames.Stats) *Game {

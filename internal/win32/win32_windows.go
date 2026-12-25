@@ -13,6 +13,7 @@ var (
 	shell32  = syscall.NewLazyDLL("shell32.dll")
 	advapi32 = syscall.NewLazyDLL("advapi32.dll")
 	gdi32    = syscall.NewLazyDLL("gdi32.dll")
+	dwmapi   = syscall.NewLazyDLL("dwmapi.dll")
 	pdh      = syscall.NewLazyDLL("pdh.dll")
 
 	ProcEnumWindows                      = user32.NewProc("EnumWindows")
@@ -42,6 +43,8 @@ var (
 	ProcQueryFullProcessImageNameW       = kernel32.NewProc("QueryFullProcessImageNameW")
 	ProcRegSetValueExW                   = advapi32.NewProc("RegSetValueExW")
 	ProcRegDeleteValueW                  = advapi32.NewProc("RegDeleteValueW")
+	ProcSetWindowCompositionAttribute    = user32.NewProc("SetWindowCompositionAttribute")
+	ProcDwmSetWindowAttribute            = dwmapi.NewProc("DwmSetWindowAttribute")
 	ProcPeekMessageW                     = user32.NewProc("PeekMessageW")
 	ProcDispatchMessageW                 = user32.NewProc("DispatchMessageW")
 	ProcGetForegroundWindow              = user32.NewProc("GetForegroundWindow")

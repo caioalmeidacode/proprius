@@ -25,7 +25,7 @@ func sample() (hardware.Inventory, hardware.Live, *frames.Stats) {
 	live.Memory = hardware.MemLive{Total: 32 << 30, Used: 13500 << 20, Load: 41}
 	live.GPUs = []hardware.GPULive{
 		{ID: "i", Usage: 2},
-		{ID: "d", Usage: 98, Temp: ptr(74), CoreMHz: ptr(1845), MemMHz: ptr(7001), PowerW: ptr(170.6), VRAMUsed: 5882 << 20},
+		{ID: "d", Usage: 98, Temp: ptr(74), Hotspot: ptr(88.4), CoreMHz: ptr(1845), MemMHz: ptr(7001), PowerW: ptr(170.6), VRAMUsed: 5882 << 20},
 	}
 	st := &frames.Stats{FPS: 64, MS: 15.6, Low1: 50, Min: 54, Avg: 61, Max: 68}
 	for i := 0; i < 120; i++ {
@@ -41,7 +41,7 @@ func TestBuildUsesDedicatedCardAndShortNames(t *testing.T) {
 	if len(p.Blocks) != 3 || p.Blocks[0].Name != "RTX 2060" || p.Blocks[1].Name != "Ryzen 5 5600G" {
 		t.Fatalf("%+v", p.Blocks)
 	}
-	if p.Blocks[0].Lead != "98%" || p.Blocks[0].Rows[0] != (Row{"Temperatura", "74 °C"}) || p.Blocks[0].Rows[3].Value != "5,7 / 6 GB" {
+	if p.Blocks[0].Lead != "98%" || p.Blocks[0].Rows[0] != (Row{"Temperatura", "74 °C"}) || p.Blocks[0].Rows[1] != (Row{"Hotspot", "88 °C"}) || p.Blocks[0].Rows[4].Value != "5,7 / 6 GB" {
 		t.Fatalf("%+v", p.Blocks[0])
 	}
 	if p.Game == nil || p.Game.FPS != "64" || p.Game.MS != "15,6 ms" {
@@ -81,8 +81,11 @@ func TestDrawEveryScale(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		img := Draw(a, p)
-		if img.Rect.Dx() != a.px(panelWidth) || img.RGBAAt(0, 0).A < backdrop.A || img.RGBAAt(img.Rect.Dx()/2, 3).A < backdrop.A {
+		if edge := Draw(a, p, false).RGBAAt(0, 0).A; edge < solid.A {
+			t.Fatalf("%d: plain background too light: %d", height, edge)
+		}
+		img := Draw(a, p, true)
+		if img.Rect.Dx() != a.px(panelWidth) || img.RGBAAt(0, 0).A < glass.A || img.RGBAAt(img.Rect.Dx()/2, 3).A < glass.A {
 			t.Fatalf("%d: %v", height, img.Rect)
 		}
 		for i := 0; i < len(img.Pix); i += 4 {

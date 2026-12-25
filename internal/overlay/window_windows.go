@@ -103,8 +103,9 @@ func show(ready chan<- error, quit <-chan struct{}, panel func(covered bool) Pan
 		ready <- err
 		return
 	}
+	frosted := frost(hwnd)
 	last := panel(false)
-	if err := paint(hwnd, glyphs, Draw(glyphs, last)); err != nil {
+	if err := paint(hwnd, glyphs, Draw(glyphs, last, frosted)); err != nil {
 		ready <- err
 		return
 	}
@@ -132,7 +133,7 @@ func show(ready chan<- error, quit <-chan struct{}, panel func(covered bool) Pan
 			}
 		case <-redraw.C:
 			covered := stack.raise()
-			if next := panel(covered); !reflect.DeepEqual(next, last) && paint(hwnd, glyphs, Draw(glyphs, next)) == nil {
+			if next := panel(covered); !reflect.DeepEqual(next, last) && paint(hwnd, glyphs, Draw(glyphs, next, frosted)) == nil {
 				last = next
 			}
 		}

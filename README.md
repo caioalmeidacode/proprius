@@ -7,7 +7,7 @@ Hardware viewer for Windows: processor, graphics, memory, motherboard, storage, 
 | Part | Static data | Live data |
 | --- | --- | --- |
 | Processor | CPUID (assembly), `GetLogicalProcessorInformationEx`, `Win32_Processor` | `% Processor Utility` and `% Processor Performance` counters, Ryzen temperature and energy registers through PawnIO |
-| Graphics | D3DKMT adapter info, `Win32_VideoController` | `GPU Engine` and `GPU Adapter Memory` counters, D3DKMT adapter and node perf data, NVML |
+| Graphics | D3DKMT adapter info, `Win32_VideoController` | `GPU Engine` and `GPU Adapter Memory` counters, D3DKMT adapter and node perf data, NVML, NVAPI (hotspot) |
 | Memory | `Win32_PhysicalMemory`, `Win32_PhysicalMemoryArray` | `GlobalMemoryStatusEx`, `GetPerformanceInfo` |
 | Motherboard | `Win32_BaseBoard`, `Win32_BIOS`, `Win32_Tpm`, Secure Boot | — |
 | Storage | `MSFT_PhysicalDisk`, `MSFT_StorageReliabilityCounter`, partitions and volumes | `PhysicalDisk` counters, reliability counters |
@@ -29,11 +29,11 @@ Graphics lists render adapters only: software adapters such as the Microsoft Bas
 | Block | Values |
 | --- | --- |
 | Game | FPS and frame time of the last second, a graph of the last 120 frames; 1% low, minimum, average and maximum of the last minute. Shown while the window in front presents at least 5 frames per second |
-| Graphics | Usage, temperature, core and memory clocks, VRAM, power; the dedicated card when there is one |
+| Graphics | Usage, temperature, hotspot (NVIDIA), core and memory clocks, VRAM, power; the dedicated card when there is one |
 | Processor | Usage, temperature (when a processor sensor is available), clock, power |
 | Memory | Load, used and total |
 
-The panel is a topmost layered window drawn with `UpdateLayeredWindow`, twice per second. Nothing is injected into the game. Each component has its own hue for the name, usage and bar, over a nearly opaque background; the hues keep apart for the common forms of colour blindness.
+The panel is a topmost layered window drawn with `UpdateLayeredWindow`, twice per second. Nothing is injected into the game. The panel is black and white over translucent black, with what is behind it blurred by the Windows compositor (`SetWindowCompositionAttribute`, `ACCENT_ENABLE_BLURBEHIND`); without that call the background is darker instead.
 
 It goes back above the window in front whenever that window changes, and checks its place on every redraw: if the front window is still above it, it leaves and re-enters the topmost group, then asks Windows to put that window right below it, at most five times.
 
@@ -114,6 +114,7 @@ go run tools/winres/main.go
 | `cmd/proprius/` | Entry point: flags, wiring, window lifetime; Windows resources (`rsrc_windows_amd64.syso`) |
 | `internal/api/` | HTTP routes and the event stream |
 | `internal/legacy/` | Removes what the old fan control left on the computer |
+| `internal/nvapi/` | NVAPI bindings: NVIDIA hotspot, from the undocumented thermal sensors call; RTX 50 cards do not report it |
 | `internal/nvml/` | NVML bindings: NVIDIA sensors, factory cooling |
 | `internal/computer/` | Computer name: validation, pending name, rename and restart |
 | `internal/hardware/` | CPUID decoding, inventory model, native and CIM collection, live sampling, sensors and parsers; `*_windows.go` for PDH, D3DKMT, topology and displays, `platform_other.go` for tests on other systems |
