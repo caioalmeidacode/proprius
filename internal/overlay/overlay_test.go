@@ -41,10 +41,10 @@ func TestBuildUsesDedicatedCardAndShortNames(t *testing.T) {
 	if len(p.Blocks) != 3 || p.Blocks[0].Name != "RTX 2060" || p.Blocks[1].Name != "Ryzen 5 5600G" {
 		t.Fatalf("%+v", p.Blocks)
 	}
-	if p.Blocks[0].Lead != "98%" || p.Blocks[0].Rows[0] != (Row{"Temperatura", "74 °C"}) || p.Blocks[0].Rows[1] != (Row{"Hotspot", "88 °C"}) || p.Blocks[0].Rows[4].Value != "5,7 / 6 GB" {
+	if p.Blocks[0].Lead != "98%" || p.Blocks[0].Rows[0] != (Row{"Temperature", "74 °C"}) || p.Blocks[0].Rows[1] != (Row{"Hotspot", "88 °C"}) || p.Blocks[0].Rows[4].Value != "5.7 / 6 GB" {
 		t.Fatalf("%+v", p.Blocks[0])
 	}
-	if p.Game == nil || p.Game.FPS != "64" || p.Game.MS != "15,6 ms" {
+	if p.Game == nil || p.Game.FPS != "64" || p.Game.MS != "15.6 ms" {
 		t.Fatalf("%+v", p.Game)
 	}
 }

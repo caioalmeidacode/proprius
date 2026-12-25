@@ -12,17 +12,17 @@ type Name struct {
 
 const maxLen = 15
 
-var errAdmin = errors.New("o Proprius precisa estar aberto como administrador")
+var errAdmin = errors.New("Proprius must be open as administrator")
 
 func Validate(s string) (string, error) {
 	s = strings.TrimSpace(s)
 	switch {
 	case s == "":
-		return "", errors.New("digite um nome")
+		return "", errors.New("type a name")
 	case len(s) > maxLen:
-		return "", errors.New("use no máximo 15 caracteres")
+		return "", errors.New("use at most 15 characters")
 	case s[0] == '-' || s[len(s)-1] == '-':
-		return "", errors.New("o nome não pode começar nem terminar com hífen")
+		return "", errors.New("the name cannot start or end with a hyphen")
 	}
 	digits := true
 	for _, c := range s {
@@ -31,11 +31,11 @@ func Validate(s string) (string, error) {
 		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c == '-':
 			digits = false
 		default:
-			return "", errors.New("use só letras sem acento, números e hífen")
+			return "", errors.New("use only plain letters, digits and hyphens")
 		}
 	}
 	if digits {
-		return "", errors.New("o nome não pode ter só números")
+		return "", errors.New("the name cannot be only digits")
 	}
 	return s, nil
 }

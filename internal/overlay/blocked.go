@@ -86,10 +86,10 @@ func (w *watcher) blocked() *Blocked {
 func (w *watcher) fix() error {
 	b := w.blocked()
 	if b == nil || b.Fix != FixOptimizations {
-		return errors.New("não há nada para corrigir")
+		return errors.New("there is nothing to fix")
 	}
 	if err := fullscreen.RestoreOptimizations(b.exe); err != nil {
-		return errors.New("o Windows recusou a mudança: " + err.Error())
+		return errors.New("Windows refused the change: " + err.Error())
 	}
 	w.mu.Lock()
 	w.last = nil

@@ -238,7 +238,7 @@ func Start() (*Meter, error) {
 	stopSession()
 	m := &Meter{tracker: newTracker(), done: make(chan struct{})}
 	if r, _, _ := win32.ProcStartTraceW.Call(win32.PtrOf(&m.session), win32.PtrOf(win32.Utf16Ptr(sessionName)), win32.PtrOf(newProperties())); r != 0 {
-		return nil, fmt.Errorf("o Windows recusou a medição (%w)", syscall.Errno(r))
+		return nil, fmt.Errorf("Windows refused the measurement (%w)", syscall.Errno(r))
 	}
 	enabled := 0
 	var failed error
@@ -259,7 +259,7 @@ func Start() (*Meter, error) {
 	}
 	if enabled == 0 {
 		stopSession()
-		return nil, fmt.Errorf("o Windows recusou a medição (%w)", failed)
+		return nil, fmt.Errorf("Windows refused the measurement (%w)", failed)
 	}
 
 	currentMu.Lock()
@@ -269,7 +269,7 @@ func Start() (*Meter, error) {
 	trace, _, err := win32.ProcOpenTraceW.Call(win32.PtrOf(log))
 	if trace == invalidTrace {
 		stopSession()
-		return nil, fmt.Errorf("o Windows recusou a medição (%w)", err)
+		return nil, fmt.Errorf("Windows refused the measurement (%w)", err)
 	}
 	m.trace = trace
 	go func() {

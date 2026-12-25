@@ -310,7 +310,7 @@ var jedec = map[string]string{
 	"0597": "Patriot", "8C4F": "Lexar", "0C4F": "Lexar", "8A76": "Netac", "0A76": "Netac", "8313": "Kingtiger",
 }
 
-var chemistry = map[int]string{3: "Chumbo-ácido", 4: "Níquel-cádmio", 5: "Níquel-hidreto metálico", 6: "Íon de lítio", 7: "Zinco-ar", 8: "Polímero de lítio"}
+var chemistry = map[int]string{3: "Lead-acid", 4: "Nickel-cadmium", 5: "Nickel-metal hydride", 6: "Lithium-ion", 7: "Zinc-air", 8: "Lithium polymer"}
 
 func memoryVendor(raw string) string {
 	s := strings.ToUpper(strings.TrimSpace(raw))
@@ -544,7 +544,7 @@ func mergeMonitors(raw []rawMonitor, displays []Display) []MonitorInfo {
 	}
 	for i, d := range displays {
 		if !used[i] {
-			out = append(out, MonitorInfo{Name: "Tela " + strings.TrimPrefix(d.Device, `\\.\`), Width: d.Width, Height: d.Height, Refresh: d.Refresh, Bits: d.Bits, Primary: d.Primary, Adapter: d.Adapter, Active: true})
+			out = append(out, MonitorInfo{Name: "Display " + strings.TrimPrefix(d.Device, `\\.\`), Width: d.Width, Height: d.Height, Refresh: d.Refresh, Bits: d.Bits, Primary: d.Primary, Adapter: d.Adapter, Active: true})
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool {

@@ -41,13 +41,13 @@ func Open() (*Library, error) {
 		return nil, err
 	}
 	if l.call(idInitialize) != 0 {
-		return nil, errors.New("a NVAPI não iniciou")
+		return nil, errors.New("NVAPI did not start")
 	}
 	var handles [maxGPUs]uintptr
 	var count int32
 	if l.call(idEnumGPUs, uintptr(unsafe.Pointer(&handles[0])), uintptr(unsafe.Pointer(&count))) != 0 {
 		l.Close()
-		return nil, errors.New("a NVAPI não listou as placas")
+		return nil, errors.New("NVAPI did not list the cards")
 	}
 	for _, h := range handles[:min(int(count), maxGPUs)] {
 		var name [nameBytes]byte

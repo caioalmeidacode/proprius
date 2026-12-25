@@ -299,11 +299,11 @@ func (m *Monitor) enrich(l *Live) {
 	l.CPU.Sensor = m.processor.state
 	if m.processor.temp != nil {
 		l.CPU.Temp, l.CPU.TempSource = m.processor.temp, ryzenSource
-		sensors = append(sensors, Sensor{Group: inv.CPU.Name, Name: "Temperatura", Kind: "temp", Value: *m.processor.temp, Source: "CPU"})
+		sensors = append(sensors, Sensor{Group: inv.CPU.Name, Name: "Temperature", Kind: "temp", Value: *m.processor.temp, Source: "CPU"})
 	}
 	if m.processor.power != nil {
 		l.CPU.Power = m.processor.power
-		sensors = append(sensors, Sensor{Group: inv.CPU.Name, Name: "Energia", Kind: "power", Value: *m.processor.power, Source: "CPU"})
+		sensors = append(sensors, Sensor{Group: inv.CPU.Name, Name: "Power", Kind: "power", Value: *m.processor.power, Source: "CPU"})
 	}
 
 	for i := range l.GPUs {
@@ -345,13 +345,13 @@ func (m *Monitor) enrich(l *Live) {
 			}
 		}
 		if g.Temp != nil {
-			sensors = append(sensors, Sensor{Group: name, Name: "Temperatura", Kind: "temp", Value: *g.Temp, Source: "GPU"})
+			sensors = append(sensors, Sensor{Group: name, Name: "Temperature", Kind: "temp", Value: *g.Temp, Source: "GPU"})
 		}
 		if g.Hotspot != nil {
 			sensors = append(sensors, Sensor{Group: name, Name: "Hotspot", Kind: "temp", Value: *g.Hotspot, Source: "GPU"})
 		}
 		if g.FanRPM != nil && *g.FanRPM > 0 {
-			sensors = append(sensors, Sensor{Group: name, Name: "Ventoinha", Kind: "fan", Value: *g.FanRPM, Source: "GPU"})
+			sensors = append(sensors, Sensor{Group: name, Name: "Fan", Kind: "fan", Value: *g.FanRPM, Source: "GPU"})
 		}
 	}
 
@@ -372,7 +372,7 @@ func (m *Monitor) enrich(l *Live) {
 					name = id.Model
 				}
 			}
-			sensors = append(sensors, Sensor{Group: name, Name: "Temperatura", Kind: "temp", Value: *d.Temp, Source: "SMART"})
+			sensors = append(sensors, Sensor{Group: name, Name: "Temperature", Kind: "temp", Value: *d.Temp, Source: "SMART"})
 		}
 	}
 
@@ -399,9 +399,9 @@ func zoneName(n string) string {
 	last := parts[len(parts)-1]
 	last = strings.TrimSuffix(last, "_0")
 	if last == "" {
-		return "Zona térmica"
+		return "Thermal zone"
 	}
-	return "Zona " + last
+	return "Zone " + last
 }
 
 var cpuTempNames = []string{"cpu package", "core (tctl/tdie)", "tctl/tdie", "package", "tdie", "tctl", "core max", "core average", "cpu"}

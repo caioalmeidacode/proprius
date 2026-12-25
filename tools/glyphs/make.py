@@ -10,11 +10,11 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "internal" / "overlay" / "glyphs"
 SCALES = {"100": 1.0, "125": 1.25, "150": 1.5, "200": 2.0}
 STYLES = {
-    "title": ("geist.woff2", 17, 650),
-    "label": ("geist.woff2", 14, 450),
-    "value": ("geist-mono.woff2", 14, 550),
-    "lead": ("geist-mono.woff2", 17, 650),
-    "huge": ("geist-mono.woff2", 34, 650),
+    "title": ("b612-bold.woff2", 15),
+    "label": ("b612.woff2", 13),
+    "value": ("b612.woff2", 13),
+    "lead": ("b612-bold.woff2", 16),
+    "huge": ("b612-bold.woff2", 34),
 }
 CHARS = [chr(c) for c in range(0x20, 0x7F)] + [chr(c) for c in range(0xA1, 0x100) if c != 0xAD] + ["…", "—", "™"]
 WIDTH = 1024
@@ -31,10 +31,9 @@ def ttf(name):
 
 def build(scale, fonts):
     glyphs, metrics = [], {}
-    for style, (name, size, weight) in STYLES.items():
+    for style, (name, size) in STYLES.items():
         data, cmap = fonts[name]
         font = ImageFont.truetype(io.BytesIO(data), size * scale, layout_engine=ImageFont.Layout.BASIC)
-        font.set_variation_by_axes([weight])
         ascent = round(-font.getbbox("H", anchor="ls")[1])
         metrics[style] = {"cap": ascent, "glyphs": {}}
         for ch in CHARS:
@@ -63,7 +62,7 @@ def build(scale, fonts):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    fonts = {name: ttf(name) for name, _, _ in STYLES.values()}
+    fonts = {name: ttf(name) for name, _ in STYLES.values()}
     for label, scale in SCALES.items():
         atlas, metrics = build(scale, fonts)
         atlas.save(OUT / f"{label}.png", optimize=True)

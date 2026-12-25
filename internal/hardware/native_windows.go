@@ -160,7 +160,7 @@ func topology() Topology {
 				t.Threads += bits.OnesCount64(win32.Le64(buf, off+32))
 			}
 		case 2:
-			kind := [...]string{"Unificado", "Instruções", "Dados", "Trace"}[min(win32.Le32(buf, off+16), 3)]
+			kind := [...]string{"Unified", "Instruction", "Data", "Trace"}[min(win32.Le32(buf, off+16), 3)]
 			k := cacheKey{int(buf[off+8]), kind, uint64(win32.Le32(buf, off+12))}
 			c := caches[k]
 			if c == nil {
@@ -190,7 +190,7 @@ func topology() Topology {
 			return a.Level < b.Level
 		}
 		if a.Kind != b.Kind {
-			return a.Kind == "Dados"
+			return a.Kind == "Data"
 		}
 		return a.Size > b.Size
 	})

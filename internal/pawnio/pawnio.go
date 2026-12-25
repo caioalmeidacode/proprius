@@ -9,8 +9,8 @@ import (
 var AMDFamily17 []byte
 
 var (
-	ErrMissing = errors.New("o PawnIO não está instalado")
-	ErrRestart = errors.New("o PawnIO está instalado, mas só carrega depois de reiniciar o computador")
+	ErrMissing = errors.New("PawnIO is not installed")
+	ErrRestart = errors.New("PawnIO is installed, but only loads after the computer restarts")
 )
 
 const functionNameBytes = 32

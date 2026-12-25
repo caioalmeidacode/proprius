@@ -25,7 +25,7 @@ const (
 	rangeOffset      = 49
 	ryzenTick        = time.Second
 	ryzenRetry       = 3 * time.Second
-	ryzenSource      = "processador"
+	ryzenSource      = "processor"
 )
 
 type cpuSample struct {

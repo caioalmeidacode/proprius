@@ -66,11 +66,11 @@ func (s *Service) Set(active bool) (Status, error) {
 	}()
 	if err := <-ready; err != nil {
 		<-done
-		return s.status(), errors.New("não foi possível mostrar o monitor na tela: " + err.Error())
+		return s.status(), errors.New("could not show the on-screen monitor: " + err.Error())
 	}
 	s.quit, s.done = quit, done
 	if meterErr != nil {
-		s.warning = "Ativo, mas sem FPS: " + meterErr.Error()
+		s.warning = "On, but without FPS: " + meterErr.Error()
 	}
 	return s.status(), nil
 }

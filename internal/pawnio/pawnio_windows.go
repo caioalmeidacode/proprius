@@ -74,7 +74,7 @@ func (m *Module) Execute(function string, in, out []uint64) error {
 	var written uint32
 	err := syscall.DeviceIoControl(m.device, ioctlExecute, &req[0], uint32(len(req)), (*byte)(unsafe.Pointer(&out[0])), uint32(8*len(out)), &written, nil)
 	if err == nil && int(written) < 8*len(out) {
-		return errors.New("resposta incompleta do PawnIO")
+		return errors.New("incomplete answer from PawnIO")
 	}
 	return err
 }
@@ -104,9 +104,9 @@ func Install() error {
 		if runErr != nil && errors.Is(err, ErrMissing) {
 			var exit *exec.ExitError
 			if errors.As(runErr, &exit) {
-				return fmt.Errorf("O winget não conseguiu instalar o PawnIO (código %#x). Instale pelo site pawnio.eu.", uint32(exit.ExitCode()))
+				return fmt.Errorf("winget could not install PawnIO (code %#x). Install it from pawnio.eu.", uint32(exit.ExitCode()))
 			}
-			return errors.New("O winget não está disponível neste Windows. Instale o PawnIO pelo site pawnio.eu.")
+			return errors.New("winget is not available on this Windows. Install PawnIO from pawnio.eu.")
 		}
 		time.Sleep(loadPoll)
 	}

@@ -18,13 +18,25 @@ Hardware viewer for Windows: processor, graphics, memory, motherboard, storage, 
 
 Graphics lists render adapters only: software adapters such as the Microsoft Basic Render Driver and indirect display adapters are skipped.
 
+## Interface
+
+The window is a drawing of the computer. Each part shows its live value beside it; selecting one opens its data sheet on the right, and the plate at the bottom names the computer and the system.
+
+| Drawn | Data |
+| --- | --- |
+| Socket | One cell per thread, lit by its load |
+| Memory slots | One per slot of the board, empty ones dashed; the lit cells are the memory in use |
+| Card | Dedicated graphics; the bar is its load. Integrated graphics are a corner of the processor |
+| Drives | NVMe on the board, the others wired outside |
+| Rear ports | Network, sound and displays |
+
 ## Computer name
 
-*Renomear* on the overview sets the machine name with `SetComputerNameExW(ComputerNamePhysicalDnsHostname)`: up to 15 letters, digits or hyphens, not only digits, no hyphen at either end. Windows applies it at the next restart; until then the overview shows the pending name (`ComputerName` against `ActiveComputerName` in the registry) and offers *Reiniciar agora* (`shutdown /r /t 5`).
+*Rename*, on the plate, sets the machine name with `SetComputerNameExW(ComputerNamePhysicalDnsHostname)`: up to 15 letters, digits or hyphens, not only digits, no hyphen at either end. Windows applies it at the next restart; until then the plate shows the pending name (`ComputerName` against `ActiveComputerName` in the registry) and offers *Restart now* (`shutdown /r /t 5`).
 
 ## On-screen monitor
 
-*Monitor na tela*, at the top of the sidebar, shows or hides a click-through panel on the top left corner of the primary display. It has no settings, always starts off and closes with the Proprius window; minimizing the window keeps it on.
+*On-screen monitor*, on the plate, shows or hides a click-through panel on the top left corner of the primary display. It has no settings, always starts off and closes with the Proprius window; minimizing the window keeps it on.
 
 | Block | Values |
 | --- | --- |
@@ -37,11 +49,11 @@ The panel is a topmost layered window drawn with `UpdateLayeredWindow`, twice pe
 
 It goes back above the window in front whenever that window changes, and checks its place on every redraw: if the front window is still above it, it leaves and re-enters the topmost group, then asks Windows to put that window right below it, at most five times.
 
-Exclusive fullscreen is the exception: the game owns the display and Windows composes nothing over it. Proprius recognizes it (the game sends flips to `DxgKrnl` with no composition history) and shows *Não apareceu em* under the switch, with the way out:
+Exclusive fullscreen is the exception: the game owns the display and Windows composes nothing over it. Proprius recognizes it (the game sends flips to `DxgKrnl` with no composition history) and shows *Not visible in* beside the switch, with the way out:
 
 | Cause | Way out |
 | --- | --- |
-| Fullscreen optimizations off (`AppCompatFlags\Layers` or `GameConfigStore`) | *Religar* restores the Windows default |
+| Fullscreen optimizations off (`AppCompatFlags\Layers` or `GameConfigStore`) | *Turn them back on* restores the Windows default |
 | OpenGL or Vulkan driver path | NVIDIA setting that presents through a DXGI swapchain |
 | Any other | Borderless mode in the game |
 
@@ -54,7 +66,7 @@ FPS comes from an ETW session named `Proprius Frames`:
 | `Microsoft-Windows-DxgKrnl` | 184 | OpenGL and Vulkan |
 | `Microsoft-Windows-DxgKrnl` | 168, 252, 171 | Exclusive fullscreen detection |
 
-The text is drawn from glyph atlases of the Geist fonts, one per screen scale. Regenerate `internal/overlay/glyphs/` (Python with `fonttools`, `brotli` and `pillow`) with:
+The text is drawn from glyph atlases of the B612 fonts, one per screen scale. Regenerate `internal/overlay/glyphs/` (Python with `fonttools`, `brotli` and `pillow`) with:
 
 ```
 python tools/glyphs/make.py
@@ -66,7 +78,7 @@ Earlier builds could drive the NVIDIA fans from a `Proprius` scheduled task. The
 
 ## Processor temperature and power
 
-The sensor is inside the processor and Windows has no API for it. On AMD Ryzen (families 17h to 1Ah) Proprius reads it through [PawnIO](https://pawnio.eu), a signed kernel driver installed separately. *Ativar leitura*, on the processor page, installs it with `winget install --id namazso.PawnIO`; nothing is installed without that click.
+The sensor is inside the processor and Windows has no API for it. On AMD Ryzen (families 17h to 1Ah) Proprius reads it through [PawnIO](https://pawnio.eu), a signed kernel driver installed separately. *Turn on the reading*, on the processor sheet, installs it with `winget install --id namazso.PawnIO`; nothing is installed without that click.
 
 | Value | Register |
 | --- | --- |
@@ -97,6 +109,19 @@ Output: `dist/Proprius.exe`. Windows resources (icon, version info, manifest wit
 ```
 go run tools/winres/main.go
 ```
+
+## Signing
+
+`build.bat` signs the executable as `carnaleffigy` with a certificate of its own, created by the first build on the machine and shared by every app. `build.sh` signs only where the key exists.
+
+| Path | Content |
+| --- | --- |
+| `%APPDATA%\carnaleffigy\signing.key` | Private key, encrypted for the Windows user (DPAPI); never leaves the machine |
+| `%APPDATA%\carnaleffigy\carnaleffigy.cer` | Public certificate |
+
+`tools\sign\trust.bat` installs the certificate as trusted (administrator, once per PC). On another PC, copy the `.cer` there and drop it on `trust.bat`. Without that step Windows shows the publisher as unknown.
+
+The version is fixed at `33.25.12.7` in `tools/winres/main.go`.
 
 ## Data
 
@@ -130,7 +155,8 @@ go run tools/winres/main.go
 | `assets/` | Icon sources |
 | `tools/glyphs/` | Glyph atlas generator |
 | `tools/winres/` | Windows resource generator |
+| `tools/sign/` | Authenticode signer and the certificate installer (`trust.bat`) |
 
 ## License
 
-Fonts: Geist, SIL Open Font License (`web/fonts/LICENSE.txt`). `internal/pawnio/modules/AMDFamily17.bin`: [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules) 0.2.8, LGPL 2.1 (`internal/pawnio/modules/COPYING`).
+Fonts: B612, SIL Open Font License (`web/fonts/LICENSE.txt`). `internal/pawnio/modules/AMDFamily17.bin`: [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules) 0.2.8, LGPL 2.1 (`internal/pawnio/modules/COPYING`).

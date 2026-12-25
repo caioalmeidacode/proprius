@@ -48,7 +48,7 @@ func retire(root string, sys system) error {
 	for waited := time.Duration(0); sys.running(); waited += stopPoll {
 		if waited >= stopWait {
 			os.WriteFile(path, saved, 0o644)
-			return errors.New("o controle de ventoinhas antigo não encerrou")
+			return errors.New("the old fan control did not stop")
 		}
 		sys.sleep(stopPoll)
 	}

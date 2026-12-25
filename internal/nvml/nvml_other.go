@@ -6,7 +6,7 @@ import "errors"
 
 type Library struct{}
 
-func Open() (*Library, error) { return nil, errors.New("a NVML só existe no Windows") }
+func Open() (*Library, error) { return nil, errors.New("NVML only exists on Windows") }
 
 func (l *Library) Read() ([]Reading, error) { return nil, nil }
 

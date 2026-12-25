@@ -7,7 +7,7 @@ import (
 	"os"
 )
 
-var errUnsupported = errors.New("renomear o computador só funciona no Windows")
+var errUnsupported = errors.New("renaming the computer only works on Windows")
 
 func Current() Name {
 	h, _ := os.Hostname()

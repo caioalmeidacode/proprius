@@ -47,7 +47,7 @@ func dllPath() string {
 func Open() (*Library, error) {
 	path := dllPath()
 	if path == "" {
-		return nil, errors.New("driver da NVIDIA não encontrado")
+		return nil, errors.New("NVIDIA driver not found")
 	}
 	l := &Library{dll: syscall.NewLazyDLL(path)}
 	if err := l.dll.Load(); err != nil {
@@ -84,7 +84,7 @@ func (l *Library) call(name string, args ...uintptr) error {
 		return err
 	}
 	if r, _, _ := p.Call(args...); r != success {
-		return fmt.Errorf("erro %d da NVML em %s", r, name)
+		return fmt.Errorf("NVML error %d in %s", r, name)
 	}
 	return nil
 }

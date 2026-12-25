@@ -64,7 +64,7 @@ func main() {
 
 	ln, err := server.Listen()
 	if err != nil {
-		shell.Fatal("Não foi possível iniciar o servidor local:\n" + err.Error())
+		shell.Fatal("Could not start the local server:\n" + err.Error())
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
 	b, _ := json.Marshal(shell.Session{Port: port, Token: token})

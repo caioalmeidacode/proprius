@@ -13,7 +13,7 @@ func collectNative() nativeInventory {
 }
 
 func runInventoryScript() (rawInventory, error) {
-	return rawInventory{}, errors.New("a coleta completa de hardware só existe no Windows")
+	return rawInventory{}, errors.New("the full hardware reading only exists on Windows")
 }
 
 func runSlowSensors(func(slowSensors)) {}

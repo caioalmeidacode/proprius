@@ -53,12 +53,12 @@ func runInventoryScript() (rawInventory, error) {
 	var raw rawInventory
 	if len(out) == 0 {
 		if err == nil {
-			err = errors.New("o PowerShell não devolveu dados")
+			err = errors.New("PowerShell returned no data")
 		}
-		return raw, errors.New("não foi possível ler o inventário do Windows: " + err.Error())
+		return raw, errors.New("could not read the Windows inventory: " + err.Error())
 	}
 	if err := decodeJSON(out, &raw); err != nil {
-		return raw, errors.New("inventário do Windows ilegível: " + err.Error())
+		return raw, errors.New("unreadable Windows inventory: " + err.Error())
 	}
 	return raw, nil
 }

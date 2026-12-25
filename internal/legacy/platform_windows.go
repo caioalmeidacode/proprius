@@ -36,7 +36,7 @@ func deleteTask() error {
 	cmd := exec.Command(filepath.Join(system, "schtasks.exe"), "/Delete", "/TN", taskName, "/F")
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: win32.CreateNoWindow}
 	if out, err := cmd.CombinedOutput(); err != nil {
-		return errors.New("não foi possível remover a tarefa agendada: " + strings.TrimSpace(string(out)))
+		return errors.New("could not remove the scheduled task: " + strings.TrimSpace(string(out)))
 	}
 	return nil
 }

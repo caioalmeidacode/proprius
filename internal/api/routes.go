@@ -18,7 +18,7 @@ func Register(mux *http.ServeMux, token string, monitor *hardware.Monitor, event
 	auth := func(h http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			if r.Header.Get("X-Proprius") != token && r.URL.Query().Get("t") != token {
-				server.WriteError(w, 403, "não autorizado")
+				server.WriteError(w, 403, "not authorized")
 				return
 			}
 			h(w, r)
@@ -47,7 +47,7 @@ func Register(mux *http.ServeMux, token string, monitor *hardware.Monitor, event
 			Name string `json:"name"`
 		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
-			server.WriteError(w, 400, "pedido inválido")
+			server.WriteError(w, 400, "invalid request")
 			return
 		}
 		n, err := computer.Rename(req.Name)
@@ -84,7 +84,7 @@ func Register(mux *http.ServeMux, token string, monitor *hardware.Monitor, event
 			Active bool `json:"active"`
 		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
-			server.WriteError(w, 400, "pedido inválido")
+			server.WriteError(w, 400, "invalid request")
 			return
 		}
 		st, err := screen.Set(req.Active)
@@ -107,7 +107,7 @@ func Register(mux *http.ServeMux, token string, monitor *hardware.Monitor, event
 	mux.HandleFunc("GET /api/events", auth(func(w http.ResponseWriter, r *http.Request) {
 		fl, ok := w.(http.Flusher)
 		if !ok {
-			server.WriteError(w, 500, "stream indisponível")
+			server.WriteError(w, 500, "stream unavailable")
 			return
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
