@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -9,6 +10,7 @@ import (
 	"proprius/internal/computer"
 	"proprius/internal/hardware"
 	"proprius/internal/overlay"
+	"proprius/internal/pawnio"
 	"proprius/internal/server"
 )
 
@@ -62,6 +64,15 @@ func Register(mux *http.ServeMux, token string, monitor *hardware.Monitor, event
 			return
 		}
 		server.WriteJSON(w, map[string]bool{"ok": true})
+	}))
+
+	mux.HandleFunc("POST /api/cpu-sensor", auth(func(w http.ResponseWriter, r *http.Request) {
+		err := pawnio.Install()
+		if err != nil && !errors.Is(err, pawnio.ErrRestart) {
+			server.WriteError(w, 500, err.Error())
+			return
+		}
+		server.WriteJSON(w, map[string]bool{"restart": err != nil})
 	}))
 
 	mux.HandleFunc("GET /api/overlay", auth(func(w http.ResponseWriter, r *http.Request) {

@@ -6,7 +6,7 @@ Hardware viewer for Windows: processor, graphics, memory, motherboard, storage, 
 
 | Part | Static data | Live data |
 | --- | --- | --- |
-| Processor | CPUID (assembly), `GetLogicalProcessorInformationEx`, `Win32_Processor` | `% Processor Utility` and `% Processor Performance` counters |
+| Processor | CPUID (assembly), `GetLogicalProcessorInformationEx`, `Win32_Processor` | `% Processor Utility` and `% Processor Performance` counters, Ryzen temperature and energy registers through PawnIO |
 | Graphics | D3DKMT adapter info, `Win32_VideoController` | `GPU Engine` and `GPU Adapter Memory` counters, D3DKMT adapter and node perf data, NVML |
 | Memory | `Win32_PhysicalMemory`, `Win32_PhysicalMemoryArray` | `GlobalMemoryStatusEx`, `GetPerformanceInfo` |
 | Motherboard | `Win32_BaseBoard`, `Win32_BIOS`, `Win32_Tpm`, Secure Boot | — |
@@ -53,9 +53,16 @@ python tools/glyphs/make.py
 
 Earlier builds could drive the NVIDIA fans from a `Proprius` scheduled task. The first start of this build undoes it: stops the background instance, deletes the task, hands the fans and the temperature target back to the card and deletes `fan.json`. Proprius no longer changes any hardware setting, starts with Windows or stays in the background.
 
-## Processor temperature
+## Processor temperature and power
 
-CPU core temperature needs a kernel driver that Windows does not ship. Proprius reads it from LibreHardwareMonitor when that app is open. ACPI thermal zones are listed under the sensors but never used for the processor: many boards report a fixed value there.
+The sensor is inside the processor and Windows has no API for it. On AMD Ryzen (families 17h to 1Ah) Proprius reads it through [PawnIO](https://pawnio.eu), a signed kernel driver installed separately. *Ativar leitura*, on the processor page, installs it with `winget install --id namazso.PawnIO`; nothing is installed without that click.
+
+| Value | Register |
+| --- | --- |
+| Temperature | SMN `0x59800`, bits 31 to 21 in steps of 0.125 °C, minus 49 °C when the extended range is on and minus the Tctl offset of the first Ryzen X and Threadripper models |
+| Power | MSR `0xC001029B` (package energy) over time, in units of MSR `0xC0010299` |
+
+Reads are serialized with other monitors by the `Global\Access_PCI` mutex. Without PawnIO, and on other processors, the values come from LibreHardwareMonitor when it exposes them. ACPI thermal zones are listed under the sensors but never used for the processor: many boards report a fixed value there.
 
 ## Requirements
 
@@ -101,6 +108,7 @@ go run tools/winres/main.go
 | `internal/hardware/` | CPUID decoding, inventory model, native and CIM collection, live sampling, sensors and parsers; `*_windows.go` for PDH, D3DKMT, topology and displays, `platform_other.go` for tests on other systems |
 | `internal/frames/` | FPS: ETW session, per-process frame history and statistics |
 | `internal/overlay/` | On-screen monitor: panel content, drawing, glyph atlases, window |
+| `internal/pawnio/` | PawnIO device, setup and the signed `AMDFamily17` module |
 | `internal/server/` | Local listener, JSON responses and the event hub |
 | `internal/shell/` | Data folder, app window, unelevated launch, icon and dialogs |
 | `internal/win32/` | Windows API bindings shared by the packages above |
@@ -112,4 +120,4 @@ go run tools/winres/main.go
 
 ## License
 
-Fonts: Geist, SIL Open Font License (`web/fonts/LICENSE.txt`).
+Fonts: Geist, SIL Open Font License (`web/fonts/LICENSE.txt`). `internal/pawnio/modules/AMDFamily17.bin`: [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules) 0.2.8, LGPL 2.1 (`internal/pawnio/modules/COPYING`).

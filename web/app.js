@@ -314,6 +314,8 @@ function render() {
   if (refresh) refresh.onclick = () => api("POST", "/api/refresh").then(() => toast("Lendo o hardware de novo…")).catch(e => toast(e.message, "error"));
   const rename = $("#rename", main);
   if (rename) rename.onclick = renameDialog;
+  const sensor = $("#cpu-sensor", main);
+  if (sensor) sensor.onclick = sensorDialog;
   const restart = $("#restart", main);
   if (restart) restart.onclick = restartDialog;
   updateIcons();
@@ -343,7 +345,7 @@ function kv(rows) {
   return `<div class="kv">${list.map(([l, v, mono]) => `<div class="l">${esc(l)}</div><div class="v ${mono ? "mono" : ""}">${typeof v === "object" ? v.html : esc(v)}</div>`).join("")}</div>`;
 }
 
-function warn(text) { return `<div class="warn-line">${svg("info")}<div>${text}</div></div>`; }
+function warn(text, action = "") { return `<div class="warn-line">${svg("info")}<div>${text}</div>${action}</div>`; }
 
 function card(route, kind, bind, kicker, name, figs, sparkKey, max, i) {
   return `<button class="card" data-go="${route}" style="--i:${i}">
@@ -394,7 +396,7 @@ function cpuHTML() {
   const threads = c.threads || (S.live?.cpu.cores.length ?? 0);
   return `
     ${hero("cpu", "cpu", "Processador", c.name || "Processador", [esc(c.vendor), esc(c.socket), esc(coresLabel), `${threads} threads`])}
-    ${S.live && S.live.cpu.temp == null ? warn("O Windows não expõe a temperatura dos núcleos sem um driver de kernel. Com o <b>LibreHardwareMonitor</b> aberto, o Proprius lê os sensores dele automaticamente.") : ""}
+    ${sensorNotice()}
     <div class="tiles">
       ${tile("Uso", l => pct(l.cpu.usage), "cpu.usage", 100, null, 0)}
       ${tile("Clock", l => mhz(l.cpu.mhz), "cpu.mhz", null, () => c.baseMHz ? `base ${mhz(c.baseMHz)}` : "", 1)}
@@ -615,7 +617,8 @@ function sensorRows(l) {
 function sensorsHTML() {
   return `
     ${hero("sensor", "sensor", "Sensores", "Temperaturas e energia", [`${bindText(l => String(l.sensors.length))} sensores`, bindText(l => l.sensorSource ? "via " + l.sensorSource : "ACPI, SMART e GPU")])}
-    ${S.live?.sensorSource ? "" : warn("Para temperatura de cada núcleo, ventoinhas e tensões da placa-mãe, deixe o <b>LibreHardwareMonitor</b> aberto: o Proprius lê os sensores dele automaticamente, sem configurar nada.")}
+    ${sensorNotice()}
+    ${S.live?.sensorSource ? "" : warn("Para ventoinhas e tensões da placa-mãe, deixe o <b>LibreHardwareMonitor</b> aberto: o Proprius lê os sensores dele automaticamente, sem configurar nada.")}
     <div class="tiles">
       ${tile("CPU", l => temp(l.cpu.temp), "cpu.temp", null, l => l.cpu.tempSource || "", 0)}
       ${S.inv.gpus.map((g, i) => tile(g.integrated ? "GPU integrada" : "GPU", () => temp(gpuLive(g.id)?.temp), "gpu." + g.id + ".temp", null, null, i + 1)).join("")}
@@ -623,7 +626,35 @@ function sensorsHTML() {
     ${bindText(l => sensorRows(l), true)}`;
 }
 
+function sensorNotice() {
+  const c = S.live?.cpu;
+  if (!c || c.temp != null) return "";
+  if (c.sensor === "missing") return warn(`O Windows não informa a temperatura nem a energia do processador. O Proprius pode ler direto do Ryzen com o driver <b>PawnIO</b>.`, `<button class="btn sm primary" id="cpu-sensor">${svg("temp")}Ativar leitura</button>`);
+  if (c.sensor === "restart") return warn("O <b>PawnIO</b> está instalado. Reinicie o computador para a temperatura do processador aparecer.");
+  if (c.sensor === "failed") return warn("O <b>PawnIO</b> está instalado, mas recusou a leitura do processador.");
+  return warn("O Windows não informa a temperatura do processador. Com o <b>LibreHardwareMonitor</b> aberto, o Proprius tenta ler os sensores dele.");
+}
+
+function sensorDialog() {
+  dialog(`<h3>Ler os sensores do Ryzen</h3>
+    <div class="dlg-sub">O sensor fica dentro do processador e só um driver chega até ele. O Proprius vai instalar o PawnIO pelo winget, um driver assinado e de código aberto. É uma vez só, e dá para remover em Aplicativos instalados.</div>
+    <div class="dlg-sub">O anti-cheat da FACEIT pode recusar o PawnIO. Se você joga por lá, não instale.</div>
+    <div class="dlg-err" id="sensor-err"></div>
+    <div class="dlg-acts"><button class="btn ghost" data-close>Cancelar</button><button class="btn primary" id="sensor-go">${svg("check")}Instalar</button></div>`, (el, close) => {
+    const b = $("#sensor-go", el), err = $("#sensor-err", el);
+    b.onclick = async () => {
+      b.disabled = true; b.textContent = "Instalando…"; err.textContent = "";
+      try {
+        const r = await api("POST", "/api/cpu-sensor");
+        close();
+        toast(r.restart ? "Instalado. Reinicie o computador para a temperatura aparecer." : "Pronto. A temperatura aparece em alguns segundos.", "info", 7000);
+      } catch (e) { err.textContent = e.message; b.disabled = false; b.innerHTML = `${svg("check")}Tentar de novo`; }
+    };
+  });
+}
+
 function onLive(l) {
+  const sensorChanged = S.live?.cpu.sensor !== l.cpu.sensor;
   S.live = l;
   push("cpu.usage", l.cpu.usage);
   push("cpu.mhz", l.cpu.mhz);
@@ -647,6 +678,7 @@ function onLive(l) {
   }
   for (const n of l.nets) { push(`net.${n.name}.rx`, n.rx); push(`net.${n.name}.tx`, n.tx); }
   if (l.battery) { push("battery.percent", l.battery.percent); if (l.battery.rateW) push("battery.rate", l.battery.rateW); }
+  if (sensorChanged && S.inv && (S.route === "cpu" || S.route === "sensors")) { render(); return; }
   updateBinds();
   updateIcons();
   drawSparks();

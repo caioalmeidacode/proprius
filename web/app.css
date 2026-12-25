@@ -227,6 +227,8 @@ aside.sidebar {
 .loading h3 { color: var(--fg); font-size: 19px; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 6px; }
 .warn-line { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; padding: 11px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.03); color: var(--fg-2); font-size: 12.5px; animation: rise .35s var(--out); }
 .warn-line svg { width: 16px; height: 16px; flex: none; }
+.warn-line .btn { margin-left: auto; flex: none; }
+.warn-line .btn svg { width: 14px; height: 14px; }
 .warn-line b { color: var(--fg); font-weight: 500; }
 .empty-note { color: var(--fg-3); font-size: 12.5px; padding: 6px 0; }
 

@@ -44,6 +44,7 @@ type CPULive struct {
 	Temp       *float64  `json:"temp"`
 	TempSource string    `json:"tempSource"`
 	Power      *float64  `json:"power"`
+	Sensor     string    `json:"sensor"`
 }
 
 type MemLive struct {
@@ -167,6 +168,7 @@ type Monitor struct {
 	slow      slowSensors
 	slowDisks map[int]slowDisk
 	nvidia    []nvml.Reading
+	processor cpuSample
 	live      Live
 	events    publisher
 }
@@ -212,6 +214,12 @@ func (m *Monitor) setNvidia(g []nvml.Reading) {
 	m.mu.Unlock()
 }
 
+func (m *Monitor) setProcessor(s cpuSample) {
+	m.mu.Lock()
+	m.processor = s
+	m.mu.Unlock()
+}
+
 func (m *Monitor) LoadInventory() {
 	native := collectNative()
 	raw, err := runInventoryScript()
@@ -229,6 +237,7 @@ func (m *Monitor) Run() {
 	go m.LoadInventory()
 	go runSlowSensors(m.setSlow)
 	go runNvidia(m.setNvidia)
+	go runProcessorSensor(m.setProcessor)
 	s := newSampler()
 	t := time.NewTicker(time.Second)
 	defer t.Stop()
@@ -286,6 +295,16 @@ func (m *Monitor) enrich(l *Live) {
 				l.CPU.Power = ptr(round1(s.Value))
 			}
 		}
+	}
+
+	l.CPU.Sensor = m.processor.state
+	if m.processor.temp != nil {
+		l.CPU.Temp, l.CPU.TempSource = m.processor.temp, ryzenSource
+		sensors = append(sensors, Sensor{Group: inv.CPU.Name, Name: "Temperatura", Kind: "temp", Value: *m.processor.temp, Source: "CPU"})
+	}
+	if m.processor.power != nil {
+		l.CPU.Power = m.processor.power
+		sensors = append(sensors, Sensor{Group: inv.CPU.Name, Name: "Energia", Kind: "power", Value: *m.processor.power, Source: "CPU"})
 	}
 
 	for i := range l.GPUs {

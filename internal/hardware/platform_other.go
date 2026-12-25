@@ -18,6 +18,8 @@ func runInventoryScript() (rawInventory, error) {
 
 func runSlowSensors(func(slowSensors)) {}
 
+func lockPCI() (release func(), ok bool) { return func() {}, true }
+
 func StopHelpers() {}
 
 type sampler struct{}
