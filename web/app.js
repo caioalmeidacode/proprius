@@ -19,17 +19,17 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-const S = { inv: null, live: null, pc: null, overlay: { active: false }, route: localStorage.getItem("proprius_part") || "board", hist: {} };
+const S = { inv: null, live: null, pc: null, overlay: { active: false }, route: "", hist: {} };
 const HIST = 90;
 let BINDS = [];
 
-function dialog(html, bind) {
+function dialog(title, body, foot, bind) {
   const el = document.createElement("div");
-  el.className = "dlg-back";
-  el.innerHTML = `<div class="dlg">${html}</div>`;
-  const close = () => { el.classList.add("out"); setTimeout(() => el.remove(), 200); document.removeEventListener("keydown", onKey); };
-  const onKey = e => { if (e.key === "Escape") close(); };
-  document.addEventListener("keydown", onKey);
+  el.className = "overlay";
+  el.innerHTML = `<div class="modal" role="dialog"><div class="modal-head"><h2>${title}</h2></div><div class="modal-body">${body}</div><div class="modal-foot">${foot}</div></div>`;
+  const close = () => { el.remove(); document.removeEventListener("keydown", onKey, true); };
+  const onKey = e => { e.stopPropagation(); if (e.key === "Escape") close(); };
+  document.addEventListener("keydown", onKey, true);
   el.onmousedown = e => { if (e.target === el) close(); };
   document.body.appendChild(el);
   $$("[data-close]", el).forEach(b => b.onclick = close);
@@ -38,30 +38,26 @@ function dialog(html, bind) {
 
 function renameDialog() {
   const cur = S.pc?.pending || S.pc?.current || S.inv?.system?.computer || "";
-  dialog(`<h3>Rename this computer</h3>
-    <p>The name other machines and Nemesis see. Up to 15 plain letters, digits and hyphens. Windows applies it at the next restart.</p>
+  dialog(`Rename this computer`, `<p>The name other machines and Nemesis see. Up to 15 plain letters, digits and hyphens. Windows applies it at the next restart.</p>
     <input class="input" id="pc-name" aria-label="Computer name" maxlength="15" spellcheck="false" value="${esc(cur)}">
-    <div class="dlg-err" id="pc-err"></div>
-    <div class="dlg-acts"><button class="btn" data-close>Cancel</button><button class="btn primary" id="pc-save">Rename</button></div>`, (el, close) => {
+    <div class="dlg-err" id="pc-err"></div>`, `<button class="btn" data-close>Cancel</button><button class="btn primary" id="pc-save">Rename</button>`, (el, close) => {
     const input = $("#pc-name", el), err = $("#pc-err", el), save = $("#pc-save", el);
     input.focus(); input.select();
     const go = async () => {
       save.disabled = true; err.textContent = "";
       try {
         S.pc = await api("POST", "/api/computer/name", { name: input.value });
-        close(); renderPlate();
+        close(); render();
         toast(S.pc.pending ? `The computer becomes ${S.pc.pending} at the next restart.` : "The name did not change.");
       } catch (e) { err.textContent = e.message; save.disabled = false; }
     };
     save.onclick = go;
-    input.onkeydown = e => { if (e.key === "Enter") go(); };
+    input.onkeyup = e => { if (e.key === "Enter") go(); };
   });
 }
 
 function restartDialog() {
-  dialog(`<h3>Restart now?</h3>
-    <p>Windows restarts in 5 seconds to apply the name ${esc(S.pc?.pending || "")}. Save what is open first.</p>
-    <div class="dlg-acts"><button class="btn" data-close>Not now</button><button class="btn primary" id="pc-restart">Restart</button></div>`, (el, close) => {
+  dialog(`Restart now?`, `<p>Windows restarts in 5 seconds to apply the name ${esc(S.pc?.pending || "")}. Save what is open first.</p>`, `<button class="btn" data-close>Not now</button><button class="btn primary" id="pc-restart">Restart</button>`, (el, close) => {
     $("#pc-restart", el).onclick = () => api("POST", "/api/computer/restart").then(() => { close(); toast("Restarting in 5 seconds…"); }).catch(e => toast(e.message, "error"));
   });
 }
@@ -168,8 +164,15 @@ function drawSparks() {
     const y = v => h - 2 - (Math.min(v, max) / max) * (h - 6);
     ctx.beginPath();
     data.forEach((v, i) => i ? ctx.lineTo(x0 + i * step, y(v)) : ctx.moveTo(x0, y(v)));
-    ctx.strokeStyle = "#fff";
-    ctx.lineWidth = 1.2;
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, "rgba(255,255,255,.16)");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.lineTo(w, h); ctx.lineTo(x0, h); ctx.closePath();
+    ctx.fillStyle = g; ctx.fill();
+    ctx.beginPath();
+    data.forEach((v, i) => i ? ctx.lineTo(x0 + i * step, y(v)) : ctx.moveTo(x0, y(v)));
+    ctx.strokeStyle = "rgba(255,255,255,.85)";
+    ctx.lineWidth = 1.3;
     ctx.stroke();
   });
 }
@@ -177,21 +180,61 @@ function drawSparks() {
 const gpuLive = id => (S.live?.gpus || []).find(g => g.id === id);
 const diskLive = n => (S.live?.disks || []).find(d => d.number === n);
 const netLive = name => (S.live?.nets || []).find(x => x.name === name);
-const diskKind = d => /usb/i.test(d.bus) ? "USB" : /hdd/i.test(d.media) || d.spindle > 0 ? "HDD" : "SSD";
-const onBoard = d => /nvme/i.test(d.bus);
-const mainNet = () => S.inv.networks.find(n => n.status === "Up") || S.inv.networks[0];
+const diskKind = d => !d ? "ssd" : /usb/i.test(d.bus) ? "usb" : /hdd/i.test(d.media) || d.spindle > 0 ? "hdd" : "ssd";
+const netKind = n => n && n.wireless ? "wifi" : "ethernet";
 const boardName = b => [b.manufacturer, b.product].filter(Boolean).join(" ") || "Motherboard";
 
-function sheets() {
-  const inv = S.inv;
-  return ["board", "cpu", "memory", ...inv.gpus.map((_, i) => "gpu:" + i), "storage", "network", "displays", "audio", "sensors", ...(inv.battery ? ["battery"] : [])];
+function hwLevel(key) {
+  const l = S.live;
+  if (!l) return { level: 0.1 };
+  const [k, ref] = key.split("|");
+  switch (k) {
+    case "cpu": case "system": case "board": return { level: l.cpu.usage / 100 };
+    case "ram": return { level: l.memory.load / 100 };
+    case "gpu": {
+      const g = gpuLive(ref);
+      if (!g) return { level: 0 };
+      const lv = g.usage / 100;
+      return g.fanRPM ? { level: lv, speed: Math.max(0.12, Math.min(3, 900 / g.fanRPM)) } : { level: lv };
+    }
+    case "disk": { const d = diskLive(+ref); return { level: d ? d.active / 100 : 0 }; }
+    case "net": { const n = netLive(ref); return { level: n ? Math.log10(n.rx + n.tx + 1) / 8 : 0 }; }
+    case "battery": return l.battery ? { level: 0.35, fill: l.battery.percent / 100, charging: l.battery.charging || (l.battery.ac && l.battery.percent < 100), keep: true } : { level: 0.2, fill: 0.5, keep: true };
+    case "sensor": { const t = l.cpu.temp ?? 40; return { level: t / 100, fill: Math.min(1, t / 100), keep: true }; }
+    case "monitor": return { level: 0.3, keep: true };
+    case "audio": return { level: 0.45, keep: true };
+  }
+  return { level: 0.2 };
 }
+
+function updateIcons() {
+  $$("[data-hw-bind]").forEach(el => {
+    const o = hwLevel(el.dataset.hwBind);
+    const svgEl = el.querySelector(".hw");
+    if (svgEl) HW.set(svgEl, o.level, o);
+    el.style.setProperty("--glow", (o.level || 0).toFixed(2));
+  });
+}
+
+const PARTS = {
+  cpu: () => ({ label: "Processor", kind: "cpu", bind: "cpu" }),
+  gpu: i => ({ label: S.inv.gpus[i].integrated && S.inv.gpus.length > 1 ? "Integrated" : "Graphics card", kind: "gpu", bind: "gpu|" + S.inv.gpus[i].id }),
+  memory: () => ({ label: "Memory", kind: "ram", bind: "ram" }),
+  storage: () => ({ label: "Storage", kind: diskKind(S.inv.disks[0]), bind: "disk|" + (S.inv.disks[0]?.number ?? "") }),
+  network: () => ({ label: "Network", kind: netKind(S.inv.networks[0]), bind: "net|" + (S.inv.networks[0]?.name ?? "") }),
+  board: () => ({ label: "Motherboard", kind: "board", bind: "board" }),
+  displays: () => ({ label: "Displays", kind: "monitor", bind: "monitor" }),
+  sensors: () => ({ label: "Sensors", kind: "sensor", bind: "sensor" }),
+  audio: () => ({ label: "Sound", kind: "audio", bind: "audio" }),
+  battery: () => ({ label: "Battery", kind: "battery", bind: "battery" }),
+};
+const meta = route => { const [page, arg] = route.split(":"); return PARTS[page](+arg); };
+const art = m => `<span class="art" data-hw-bind="${esc(m.bind)}">${HW.svg(m.kind)}</span>`;
 
 function syncOverlay() {
   const b = $("#overlay");
   if (!b) return;
   b.setAttribute("aria-checked", String(S.overlay.active));
-  $("b", b).textContent = S.overlay.active ? "On" : "Off";
   const note = $("#overlay-note"), blocked = S.overlay.blocked;
   note.hidden = !blocked;
   if (blocked) note.textContent = `Not visible in ${blocked.name}`;
@@ -209,9 +252,7 @@ function blockedDialog() {
   if (!b) return;
   const [why, how] = BLOCKED[b.fix];
   const fixable = b.fix === "optimizations";
-  dialog(`<h3>The monitor is not visible in ${esc(b.name)}</h3>
-    <p>${why}</p><p>${how}</p><div class="dlg-err" id="fix-err"></div>
-    <div class="dlg-acts"><button class="btn ${fixable ? "" : "primary"}" data-close>${fixable ? "Not now" : "Close"}</button>${fixable ? `<button class="btn primary" id="fix-go">Turn them back on</button>` : ""}</div>`, (el, close) => {
+  dialog(`The monitor is not visible in ${esc(b.name)}`, `<p>${why}</p><p>${how}</p><div class="dlg-err" id="fix-err"></div>`, `<button class="btn ${fixable ? "" : "primary"}" data-close>${fixable ? "Not now" : "Close"}</button>${fixable ? `<button class="btn primary" id="fix-go">Turn them back on</button>` : ""}`, (el, close) => {
     const go = $("#fix-go", el);
     if (go) go.onclick = async () => {
       go.disabled = true;
@@ -238,48 +279,116 @@ async function toggleOverlay() {
   syncOverlay();
 }
 
-function go(route) {
+function open(route) {
   S.route = route;
-  localStorage.setItem("proprius_part", route);
   render();
-  $("#sheet").scrollTop = 0;
 }
 
-function renderPlate() {
-  const sys = S.inv?.system, plate = $("#plate");
+const refresh = () => api("POST", "/api/refresh").then(() => toast("Reading the hardware again…")).catch(e => toast(e.message, "error"));
+
+function renderBar() {
+  const sys = S.inv?.system;
   const windows = sys ? [sys.os.replace("Microsoft ", ""), sys.displayVersion].filter(Boolean).join(" ") : "";
-  const cell = (label, value) => `<div><span>${label}</span><b>${value}</b></div>`;
-  plate.innerHTML = `
-    <div class="mark"><canvas id="logo"></canvas><b>Proprius</b></div>
-    <div class="who"><span>${S.pc?.pending ? `Becomes ${esc(S.pc.pending)} at the next restart` : "Computer"}</span><b>${esc(S.pc?.current || sys?.computer || "…")}</b></div>
-    ${S.pc?.pending ? `<button class="btn primary" id="restart">Restart now</button>` : ""}
-    <button class="btn" id="rename">Rename</button>
-    ${cell("System", esc(windows) || "…")}
-    ${cell("Up for", bindText(l => dur(l.uptime)))}
-    ${cell("Processes", bindText(l => nf(l.processes)))}
-    ${cell("Threads", bindText(l => nf(l.threads)))}
-    <button id="overlay" role="switch" title="FPS, graphics, processor and memory at the top left of the screen"><span>On-screen monitor</span><b></b></button>
-    <button class="btn" id="overlay-note" hidden></button>
-    <button class="btn" id="refresh">Read again</button>`;
-  Chip.attach($("#logo"), { line: 1, scale: 2.2 });
-  $("#overlay").onclick = toggleOverlay;
-  $("#overlay-note").onclick = blockedDialog;
+  if (!$("#logo")) {
+    $("#bar").innerHTML = `<div class="mark"><canvas id="logo"></canvas><b>Proprius</b></div><div id="who"></div>
+      <div class="bar-end"><button class="btn" id="overlay-note" hidden></button><label id="monitor">On-screen monitor<button class="switch" id="overlay" role="switch" aria-label="On-screen monitor" title="FPS, graphics, processor and memory at the top left of the screen"></button></label>
+      <button class="btn" id="refresh">${svg("refresh")}Read again</button></div>`;
+    Chip.attach($("#logo"), { line: 1, scale: 2.2 });
+    $("#overlay").onclick = toggleOverlay;
+    $("#overlay-note").onclick = blockedDialog;
+    $("#refresh").onclick = refresh;
+  }
+  $("#who").innerHTML = `<b>${esc(S.pc?.current || sys?.computer || "…")}</b><span>${S.pc?.pending ? `becomes ${esc(S.pc.pending)} at the next restart` : esc(windows)}</span>
+    ${S.pc?.pending ? `<button class="btn sm primary" id="restart">Restart now</button>` : ""}<button class="btn sm icon" id="rename" title="Rename this computer">${svg("edit")}</button>`;
   $("#rename").onclick = renameDialog;
   $("#restart")?.addEventListener("click", restartDialog);
-  $("#refresh").onclick = () => api("POST", "/api/refresh").then(() => toast("Reading the hardware again…")).catch(e => toast(e.message, "error"));
+  $("#hints").innerHTML = `<span>Up for ${bindText(l => dur(l.uptime))}, ${bindText(l => nf(l.processes))} processes, ${bindText(l => nf(l.threads))} threads</span>
+    ${S.route ? `<div><kbd>←</kbd><kbd>→</kbd>Other part</div><div><kbd>Esc</kbd>Back to all parts</div>` : `<div><kbd>Click</kbd>Everything about a part</div><div><kbd>M</kbd>On-screen monitor</div><div><kbd>R</kbd>Read again</div>`}`;
   syncOverlay();
 }
 
 function render() {
   BINDS = [];
-  document.body.classList.toggle("loading", !S.inv);
-  if (S.inv && !sheets().includes(S.route)) S.route = "board";
-  renderPlate();
-  $("#drawing").innerHTML = S.inv ? Plan.draw(S.inv, S.route) : "";
-  $("#sheet").innerHTML = S.inv ? sheetHTML() : loadingHTML();
-  const sensor = $("#cpu-sensor");
-  if (sensor) sensor.onclick = sensorDialog;
+  if (S.route && (!S.inv || !routes().includes(S.route))) S.route = "";
+  renderBar();
+  const sheet = $("#sheet"), at = sheet && sheet.dataset.route === S.route ? sheet.scrollTop : 0;
+  $("#main").innerHTML = S.inv ? boardsHTML() + (S.route ? `<section id="sheet" data-route="${S.route}">${sheetHTML()}</section>` : "") : loadingHTML();
+  const wait = $(".loading canvas");
+  if (wait) Chip.attach(wait, { line: 1.4, scale: 2, speed: 0.8 });
+  if (S.route) {
+    $("#boards").inert = true;
+    $("#sheet").scrollTop = at;
+    $("#sheet .close").onclick = () => open("");
+  }
+  $$(".part").forEach(p => {
+    p.onclick = e => { if (!e.target.closest(".btn")) open(p.dataset.part); };
+    p.onkeydown = e => { if (e.target === p && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); open(p.dataset.part); } };
+  });
+  $$(".read-sensor").forEach(b => b.onclick = sensorDialog);
+  updateIcons();
   drawSparks();
+}
+
+function routes() {
+  const inv = S.inv;
+  return ["cpu", ...inv.gpus.map((_, i) => "gpu:" + i), "memory", "storage", "network", "board", "displays", "sensors", "audio", ...(inv.battery ? ["battery"] : [])];
+}
+
+function part(route, name, body) {
+  const m = meta(route);
+  return `<section class="panel part p-${route.split(":")[0]}" data-part="${route}" tabindex="0" role="button" aria-label="${esc(m.label)}"><h2>${art(m)}${m.label}${name ? `<em>${esc(name)}</em>` : ""}</h2><div class="body">${body}</div></section>`;
+}
+const fig = (label, fn, cls = "") => `<div class="fig ${cls}">${bindTV(fn)}<span>${esc(label)}</span></div>`;
+const figs = (...list) => `<div class="figs">${list.filter(Boolean).join("")}</div>`;
+const bar = (label, value, fn) => `<div class="level"><span>${label}</span>${bindMeter(fn)}<b>${value}</b></div>`;
+const rows = list => `<dl class="rows">${list.filter(x => x && x[1]).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`;
+function bindMeter(fn) {
+  const i = BINDS.push({ fn, kind: "bar" }) - 1;
+  return `<div class="meter" data-b="${i}" style="--v:${num(fn)}"><i></i></div>`;
+}
+function threadsHTML() {
+  const n = S.inv.cpu.threads || (S.live?.cpu.cores.length ?? 0);
+  return `<div class="cores" title="Load of each thread">${Array.from({ length: n }, (_, k) => {
+    const i = BINDS.push({ fn: l => (l.cpu.cores[k] ?? 0) / 100, kind: "bar" }) - 1;
+    return `<div data-b="${i}" style="--v:${num(BINDS[i].fn)}"><i></i><span>${k}</span></div>`;
+  }).join("")}</div>`;
+}
+
+function boardsHTML() {
+  const inv = S.inv, c = inv.cpu, m = inv.memory, b = inv.board, sys = inv.system, t = inv.tpm;
+  const lanes = [[], [], []];
+  const add = (lane, size, html) => lanes[lane].push([size, html]);
+  const missing = S.live?.cpu.sensor === "missing" && S.live.cpu.temp == null;
+  add(0, 5, part("cpu", c.name.replace(/\s+(with|CPU|\d+-Core).*$/i, ""), `${figs(fig("usage", l => pct(l.cpu.usage), "lead"), fig("clock", l => mhz(l.cpu.mhz)), missing ? `<div class="fig"><button class="btn sm read-sensor">Turn on</button><span>temperature</span></div>` : fig("temperature", l => temp(l.cpu.temp)), fig("power", l => l.cpu.power != null ? nf(l.cpu.power, 1) + " W" : "—"))}
+    ${spark("cpu.usage", 100)}${threadsHTML()}`));
+  inv.gpus.forEach((g, i) => {
+    const L = () => gpuLive(g.id) || {}, key = `gpu.${g.id}.usage`;
+    if (g.integrated && inv.gpus.length > 1) { add(0, 2.2, part("gpu:" + i, "", `<p class="name">${esc(g.name)}</p>${figs(fig("usage", () => pct(L().usage), "lead"))}${spark(key, 100)}${figs(fig("memory", () => bytes(g.vram ? L().vramUsed : L().shared)), L().temp != null && fig("temperature", () => temp(L().temp)))}`)); return; }
+    add(0, 5, part("gpu:" + i, g.name.replace(/^(NVIDIA|AMD|Intel(\(R\))?)\s+/i, ""), `${figs(fig("usage", () => pct(L().usage), "lead"), fig("temperature", () => temp(L().temp)), /nvidia/i.test(g.vendor + g.name) && fig("hotspot", () => temp(L().hotspot)), fig("power", () => L().powerW != null ? nf(L().powerW) + " W" : pct(L().powerPct)))}
+      ${spark(key, 100)}
+      ${figs(fig("core", () => mhz(L().coreMHz), "low"), fig("memory", () => mhz(L().memMHz), "low"), g.integrated ? "" : fig("fan", () => L().fanRPM ? nf(L().fanRPM) + " RPM" : pct(L().fanPct), "low"))}
+      ${g.vram ? bar("VRAM", bindText(() => `${bytes(L().vramUsed)} of ${bytes(g.vram, 0)}`), () => L().vramUsed / g.vram) : ""}`));
+  });
+  add(1, 3.4, part("memory", [m.type, m.speed ? m.speed + " MT/s" : ""].filter(Boolean).join(" "), `${figs(fig(`in use of ${bytes(m.total, 0)}`, l => bytes(l.memory.used), "lead"), fig("load", l => pct(l.memory.load)))}${bindMeter(l => l.memory.load / 100)}
+    ${figs(fig("available", l => bytes(l.memory.available), "low"), fig("cached", l => bytes(l.memory.cached), "low"), fig("committed", l => bytes(l.memory.commitUsed), "low"))}
+    ${rows(m.modules.map((x, i) => [x.slot || `Module ${i + 1}`, [bytes(x.capacity, 0), x.manufacturer].filter(Boolean).join(", ")]))}`));
+  add(1, 5, part("storage", sizeDec(inv.disks.reduce((a, d) => a + d.size, 0)), inv.disks.map(d => {
+    const L = () => diskLive(d.number) || {};
+    return `<div class="unit"><p class="name">${esc(d.model)}<span>${{ Warning: "needs attention", Unhealthy: "failing" }[d.health] || esc([d.bus, d.media !== "Unspecified" && d.media].filter(Boolean).join(" "))}</span></p>
+      ${figs(fig("read", () => rate(L().read), "low"), fig("write", () => rate(L().write), "low"), fig("active", () => pct(L().active), "low"), fig("temperature", () => temp(L().temp ?? (d.temperature || null)), "low"))}
+      ${d.volumes.map(v => `<div class="level"><span>${esc(v.letter)} ${esc(v.label || "")}</span><div class="meter" style="--v:${v.size ? ((v.size - v.free) / v.size).toFixed(3) : 0}"><i></i></div><b>${bytes(v.free, 0)} free</b></div>`).join("")}</div>`;
+  }).join("") || `<p class="idle">No drive found</p>`));
+  add(1, 3.6, part("network", "", inv.networks.map(n => {
+    const L = () => netLive(n.name) || {}, up = n.status === "Up";
+    return `<div class="unit ${up ? "up" : ""}"><p class="name">${esc(n.name)}<span>${up ? linkSpeed(n.speed) || "connected" : "disconnected"}</span></p>${up ? `${figs(fig("download", () => rate(L().rx)), fig("upload", () => rate(L().tx)))}${spark(`net.${n.name}.rx`)}${rows([["IPv4", n.ipv4.map(x => x.split("/")[0]).join(", ")]])}` : ""}</div>`;
+  }).join("") || `<p class="idle">No network adapter</p>`));
+  add(2, 3.6, part("board", "", `<p class="name">${esc(boardName(b))}</p>${rows([["BIOS", [b.biosVersion, b.biosDate].filter(Boolean).join(", ")], ["Mode", sys.firmware], ["Secure Boot", sys.secureBoot == null ? "" : sys.secureBoot ? "On" : "Off"], ["TPM", t ? `${t.spec}, ${t.enabled ? "on" : "off"}` : "Not found"]])}`));
+  add(2, 3.4, part("displays", "", inv.monitors.map(x => `<div class="unit"><p class="name">${esc(x.name)}<span>${x.primary ? "main" : x.active ? "" : "inactive"}</span></p><p class="idle">${[x.width && `${x.width}×${x.height}`, x.refresh && x.refresh + " Hz", x.diagonal && nf(x.diagonal, 1) + "″"].filter(Boolean).join(", ")}</p></div>`).join("") || `<p class="idle">No display found</p>`));
+  add(2, 3.6, part("sensors", "", bindText(l => (l.sensors || []).map(x => `<div class="unit"><p class="name">${esc(x.group === "ACPI" ? x.name : `${x.group.replace(/^(NVIDIA GeForce|NVIDIA|AMD) /, "")} ${x.name.toLowerCase()}`)}<span>${esc(sensorValue(x))}</span></p></div>`).join("") || `<p class="idle">Windows exposes no sensor yet</p>`, true)));
+  add(2, 3, part("audio", "", inv.audio.map(x => `<div class="unit"><p class="name">${esc(x.name)}<span>${x.status === "OK" ? "" : esc(x.status || "")}</span></p></div>`).join("") || `<p class="idle">No sound device</p>`));
+  if (inv.battery) add(2, 2.6, part("battery", "", `${figs(fig("charge", l => pct(l.battery?.percent), "lead"), fig("state", l => batteryState(l.battery), "low"))}${bindMeter(l => (l.battery?.percent || 0) / 100)}${rows([["Health", batteryHealth()]])}`));
+  const notes = [inv.error && esc(inv.error), !inv.admin && "Without administrator rights the disk temperatures, thermal zones and battery data may be missing.", S.live?.cpu.sensor === "restart" && S.live.cpu.temp == null && "PawnIO is installed. Restart the computer for the processor temperature to show up."].filter(Boolean);
+  return `<div id="boards">${notes.map(n => warn(n)).join("")}${lanes.map(l => `<div class="lane" style="grid-template-columns:${l.map(([size]) => `minmax(0,${size}fr)`).join(" ")}">${l.map(([, html]) => html).join("")}</div>`).join("")}</div>`;
 }
 
 function sheetHTML() {
@@ -288,25 +397,23 @@ function sheetHTML() {
 }
 
 function loadingHTML() {
-  return `<header><h1>Reading the hardware…</h1><p>A few seconds the first time.</p></header>
-    ${strip("Processor", l => pct(l.cpu.usage), "cpu.usage", 100, l => mhz(l.cpu.mhz))}
-    ${strip("Memory", l => pct(l.memory.load), "mem.load", 100, l => `${bytes(l.memory.used)} of ${bytes(l.memory.total)}`)}`;
+  return `<div class="loading"><canvas></canvas><h2>Reading the hardware…</h2><p>A few seconds the first time.</p></div>`;
 }
 
 function strip(label, value, key, max, sub) {
-  return `<div class="strip"><div><b>${esc(label)}</b>${sub ? `<span>${bindText(sub, false, "")}</span>` : ""}</div>${key ? spark(key, max) : "<i></i>"}${bindTV(value)}</div>`;
+  return `<div class="tile"><span>${esc(label)}</span>${bindTV(value)}<small>${sub ? bindText(sub, false, "") : ""}</small>${key ? spark(key, max) : ""}</div>`;
 }
 
-const head = (title, ...facts) => `<header><h1>${esc(title)}</h1><p>${facts.filter(Boolean).map(esc).join(", ")}</p></header>`;
-const part = (title, state) => `<h2>${esc(title)}${state ? `<span>${esc(state)}</span>` : ""}</h2>`;
+const head = (title, ...facts) => `<header><span class="hero">${art(meta(S.route))}</span><div><h1>${esc(title)}</h1><p>${facts.filter(Boolean).map(f => `<span class="chip">${esc(f)}</span>`).join("")}</p></div><span class="hatch"></span><button class="btn close">${svg("x")}Close</button></header>`;
+const heading = (title, state) => `<h2 class="wide">${esc(title)}${state ? `<span class="chip">${esc(state)}</span>` : ""}<span class="hatch"></span></h2>`;
 
 function kv(title, rows) {
   const list = rows.filter(r => r && r[1] != null && r[1] !== "" && !/^(—|x\.x|default string|to be filled.*|none)$/i.test(r[1]));
   if (!list.length) return "";
-  return `<table>${title ? `<caption>${esc(title)}</caption>` : ""}${list.map(([l, v, mono]) => `<tr><th>${esc(l)}</th><td class="${mono ? "mono" : ""}">${typeof v === "object" ? v.html : esc(v)}</td></tr>`).join("")}</table>`;
+  return `<div class="panel spec"><h3>${esc(title || "Details")}</h3><dl>${list.map(([l, v, mono]) => `<dt>${esc(l)}</dt><dd class="${mono ? "mono" : ""}">${typeof v === "object" ? v.html : esc(v)}</dd>`).join("")}</dl></div>`;
 }
 
-const warn = (text, action = "") => `<div class="note"><p>${text}</p>${action}</div>`;
+const warn = (text, action = "") => `<div class="note">${svg("info")}<p>${text}</p>${action}</div>`;
 const level = (label, value, v) => `<div class="level"><span>${esc(label)}</span><div class="meter" style="--v:${v}"><i></i></div><b>${esc(value)}</b></div>`;
 
 function cpuHTML() {
@@ -320,17 +427,14 @@ function cpuHTML() {
     ${strip("Clock", l => mhz(l.cpu.mhz), "cpu.mhz", null, () => c.baseMHz ? `base ${mhz(c.baseMHz)}` : "")}
     ${strip("Temperature", l => temp(l.cpu.temp), "cpu.temp", null, l => l.cpu.tempSource ? "from " + l.cpu.tempSource : "")}
     ${strip("Power", l => l.cpu.power != null ? nf(l.cpu.power, 1) + " W" : "—", "cpu.power")}
-    <div class="threads" title="Load of each thread">${Array.from({ length: threads }, (_, k) => {
-      const i = BINDS.push({ fn: l => (l.cpu.cores[k] ?? 0) / 100, kind: "bar" }) - 1;
-      return `<div data-b="${i}" style="--v:${num(BINDS[i].fn)}"><i></i><span>${k}</span></div>`;
-    }).join("")}</div>
+    <div class="panel wide"><h3>Threads</h3>${threadsHTML()}</div>
     ${kv("Specification", [["Maker", c.vendor], ["Socket", c.socket], ["Cores", cores], ["Threads", String(threads)], ["Packages", c.packages > 1 ? String(c.packages) : null],
       ["Base clock", c.baseMHz ? mhz(c.baseMHz) : null], ["Voltage", c.voltage ? nf(c.voltage / 10, 1) + " V" : null],
       ["Virtualization", c.virtualizer ? `${c.virtualizer}, ${c.virtualizationEnabled || c.hypervisor ? "on" : "off in the firmware"}` : null], ["Hypervisor", c.hypervisor || null]])}
     ${kv("Cache", (c.caches || []).map(x => [`L${x.level} ${x.kind === "Unified" ? "" : x.kind.toLowerCase()}`.trim(),
       `${x.count > 1 ? x.count + " × " : ""}${bytes(x.size, 0)}${x.ways ? `, ${x.ways === 255 ? "fully associative" : x.ways + "-way"}` : ""}${x.line ? `, ${x.line} B line` : ""}`]))}
     ${kv("Identification", [["Family", hex(c.family), true], ["Model", hex(c.model), true], ["Stepping", hex(c.stepping), true], ["Ext. family", hex(c.extFamily), true], ["Ext. model", hex(c.extModel), true], ["Signature", c.signature, true], ["Hybrid", c.hybrid ? "Yes" : "No"]])}
-    ${kv("Instruction sets", [[String((c.features || []).length), (c.features || []).join("  "), true]])}`;
+    ${(c.features || []).length ? `<div class="panel"><h3>Instruction sets</h3><p class="flags">${c.features.map(f => `<span class="chip">${esc(f)}</span>`).join("")}</p></div>` : ""}`;
 }
 
 const ENGINES = { Copy: "Copy", VideoDecode: "Video decode", VideoEncode: "Video encode", VideoProcessing: "Video processing", LegacyOverlay: "Overlay", Graphics_1: "Graphics 1" };
@@ -348,11 +452,11 @@ function gpuHTML(i) {
     ${strip("Memory in use", () => bytes(g.vram ? L().vramUsed : L().shared), key("vram"), g.vram || null, () => g.vram ? `of ${bytes(g.vram, 0)}` : "shared")}
     ${g.integrated ? "" : strip("Fan", () => L().fanRPM ? nf(L().fanRPM) + " RPM" : L().fanPct != null ? pct(L().fanPct) : "—", null, null, () => g.maxFanRPM ? `up to ${nf(g.maxFanRPM)} RPM` : "")}
     ${strip("Power", () => L().powerW != null ? nf(L().powerW, 1) + " W" : L().powerPct != null ? pct(L().powerPct, 1) : "—", key("power"), null, () => L().powerMax ? `limit ${nf(L().powerMax)} W` : "")}
-    <h3>Engines</h3>${bindText(() => {
+    <div class="panel"><h3>Engines</h3>${bindText(() => {
       const e = L().engines || {};
       const keys = Object.keys(e).sort((a, b) => (a === "3D" ? -1 : b === "3D" ? 1 : a.localeCompare(b)));
       return keys.length ? keys.map(k => level(ENGINES[k] || k, pct(e[k]), Math.min(1, e[k] / 100))).join("") : `<p class="idle">Idle</p>`;
-    }, true)}
+    }, true)}</div>
     ${kv("Specification", [["Maker", g.vendor], ["Dedicated VRAM", g.vram ? bytes(g.vram) : null], ["Shared memory", g.sharedMem ? bytes(g.sharedMem) : null], ["Driver", g.driver], ["Driver date", g.driverDate],
       ["Bus", { html: bindText(() => L().pcie) }], ["PCI ID", pciDev, true]])}`;
 }
@@ -387,12 +491,12 @@ function storageHTML() {
   return `${head(`${ds.length} drive${ds.length > 1 ? "s" : ""}`, sizeDec(ds.reduce((a, d) => a + d.size, 0)) + " in total")}
     ${ds.map(d => {
       const L = () => diskLive(d.number) || {}, key = k => `disk.${d.number}.${k}`;
-      return `${part(d.model, d.health === "Healthy" ? "" : { Warning: "Needs attention", Unhealthy: "Failing" }[d.health] || d.health)}
+      return `${heading(d.model, d.health === "Healthy" ? "" : { Warning: "Needs attention", Unhealthy: "Failing" }[d.health] || d.health)}
         ${strip("Read", () => rate(L().read), key("read"))}
         ${strip("Write", () => rate(L().write), key("write"))}
         ${strip("Active", () => pct(L().active), key("active"), 100)}
         ${strip("Temperature", () => temp(L().temp ?? (d.temperature || null)), null, null, () => d.temperatureMax ? `peak ${temp(d.temperatureMax)}` : "")}
-        ${d.volumes.map(v => level(`${v.letter} ${v.label || ""}`, `${bytes(v.free)} free`, v.size ? ((v.size - v.free) / v.size).toFixed(3) : 0)).join("")}
+        ${d.volumes.length ? `<div class="panel"><h3>Volumes</h3>${d.volumes.map(v => level(`${v.letter} ${v.label || ""}`, `${bytes(v.free)} free`, v.size ? ((v.size - v.free) / v.size).toFixed(3) : 0)).join("")}</div>` : ""}
         ${kv("", [["Capacity", sizeDec(d.size)], ["Type", [d.media !== "Unspecified" && d.media, d.bus].filter(Boolean).join(", ")], ["Health", d.health === "Healthy" ? "Healthy" : null], ["Serial", d.serial, true], ["Firmware", d.firmware, true], ["Powered on", d.powerOnHours ? nf(d.powerOnHours) + " h" : null],
           ["Wear", d.wear ? pct(d.wear) : null], ["Rotation", d.spindle && d.spindle < 100000 ? nf(d.spindle) + " RPM" : null], ["Read errors", d.readErrors ? nf(d.readErrors) : null], ["Write errors", d.writeErrors ? nf(d.writeErrors) : null]])}`;
     }).join("")}`;
@@ -409,7 +513,7 @@ function networkHTML() {
   return `${head(`${ns.length} network adapter${ns.length > 1 ? "s" : ""}`)}
     ${ns.map(n => {
       const L = () => netLive(n.name) || {}, up = n.status === "Up";
-      return `${part(n.name, up ? linkSpeed(n.speed) || "Connected" : "Disconnected")}
+      return `${heading(n.name, up ? linkSpeed(n.speed) || "Connected" : "Disconnected")}
         ${up ? strip("Download", () => rate(L().rx), `net.${n.name}.rx`) + strip("Upload", () => rate(L().tx), `net.${n.name}.tx`) : ""}
         ${kv("", [["Adapter", n.description], ["Link", n.wireless ? "Wi-Fi" : "Cable"], ["MAC", n.mac, true], ["IPv4", n.ipv4.join(", "), true], ["IPv6", n.ipv6.join(", "), true], ["Gateway", n.gateway, true], ["Driver", [n.provider, n.driver].filter(Boolean).join(" ")]])}`;
     }).join("")}`;
@@ -419,7 +523,7 @@ function displaysHTML() {
   const ms = S.inv.monitors;
   if (!ms.length) return head("No display found");
   return `${head(`${ms.length} display${ms.length > 1 ? "s" : ""}`)}
-    ${ms.map(m => `${part(m.name, m.primary ? "Main" : m.active ? "" : "Inactive")}
+    ${ms.map(m => `${heading(m.name, m.primary ? "Main" : m.active ? "" : "Inactive")}
       ${kv("", [["Resolution", m.width ? `${m.width} × ${m.height}` : null], ["Refresh rate", m.refresh ? m.refresh + " Hz" : null], ["Size", m.diagonal ? `${nf(m.diagonal, 1)}″, ${m.widthCm} × ${m.heightCm} cm` : null], ["Color depth", m.bits ? m.bits + " bits" : null],
         ["Connected to", m.adapter], ["Maker", m.manufacturer, true], ["Product", m.product, true], ["Serial", m.serial, true], ["Made in", m.year ? String(m.year) : null]])}`).join("")}`;
 }
@@ -442,7 +546,7 @@ function batteryHTML() {
     ${strip("Power", l => l.battery?.rateW ? nf(l.battery.rateW, 1) + " W" : "—", "battery.rate", null, l => l.battery?.charging ? "coming in" : "going out")}
     ${strip("Time left", l => l.battery?.timeLeft > 0 ? dur(l.battery.timeLeft) : "—")}
     ${strip("Voltage", l => l.battery?.voltage ? nf(l.battery.voltage, 2) + " V" : "—")}
-    ${b.design && b.full ? level("Health", batteryHealth(), (b.full / b.design).toFixed(3)) : ""}
+    ${b.design && b.full ? `<div class="panel"><h3>Health</h3>${level("Of the original capacity", batteryHealth(), (b.full / b.design).toFixed(3))}</div>` : ""}
     ${kv("Specification", [["When new", b.design ? nf(b.design / 1000, 1) + " Wh" : null], ["Now", b.full ? nf(b.full / 1000, 1) + " Wh" : null], ["Cycles", b.cycles ? String(b.cycles) : null], ["Chemistry", b.chemistryName], ["Maker", b.manufacturer], ["Serial", b.serial, true], ["Rated voltage", b.voltage ? nf(b.voltage / 1000, 2) + " V" : null]])}`;
 }
 
@@ -454,16 +558,17 @@ function audioHTML() {
 
 const SCALE = { temp: ["°C", 100], fan: ["RPM", 3000], voltage: ["V", 2], power: ["W", 300], clock: ["MHz", 6000], load: ["%", 100], control: ["%", 100] };
 
+function sensorValue(s) {
+  const [unit] = SCALE[s.kind] || [""];
+  return s.kind === "temp" ? temp(s.value) : s.kind === "fan" ? nf(s.value) + " RPM" : s.kind === "clock" ? mhz(s.value) : `${nf(s.value, s.kind === "voltage" ? 3 : 1)} ${unit}`;
+}
+
 function sensorRows(l) {
   const list = l?.sensors || [];
   if (!list.length) return `<p class="idle">Windows exposes no sensor yet.</p>`;
   const groups = {};
   list.forEach(s => (groups[s.group || "Other"] ||= []).push(s));
-  return Object.entries(groups).map(([g, items]) => `<h3>${esc(g)}<span>${esc(items[0].source)}</span></h3>${items.map(s => {
-    const [unit, max] = SCALE[s.kind] || ["", 100];
-    const v = s.kind === "temp" ? temp(s.value) : s.kind === "fan" ? nf(s.value) + " RPM" : s.kind === "clock" ? mhz(s.value) : `${nf(s.value, s.kind === "voltage" ? 3 : 1)} ${unit}`;
-    return level(s.name, v, Math.max(0, Math.min(1, s.value / max)).toFixed(3));
-  }).join("")}`).join("");
+  return Object.entries(groups).map(([g, items]) => `<div class="panel"><h3>${esc(g)}<em>${esc(items[0].source)}</em></h3>${items.map(s => level(s.name, sensorValue(s), Math.max(0, Math.min(1, s.value / (SCALE[s.kind] || ["", 100])[1])).toFixed(3))).join("")}</div>`).join("");
 }
 
 function sensorsHTML() {
@@ -476,18 +581,16 @@ function sensorsHTML() {
 function sensorNotice() {
   const c = S.live?.cpu;
   if (!c || c.temp != null) return "";
-  if (c.sensor === "missing") return warn("Windows does not report the temperature or power of the processor. Proprius can read them from the Ryzen with the PawnIO driver.", `<button class="btn" id="cpu-sensor">Turn on the reading</button>`);
+  if (c.sensor === "missing") return warn("Windows does not report the temperature or power of the processor. Proprius can read them from the Ryzen with the PawnIO driver.", `<button class="btn read-sensor">Turn on the reading</button>`);
   if (c.sensor === "restart") return warn("PawnIO is installed. Restart the computer for the processor temperature to show up.");
   if (c.sensor === "failed") return warn("PawnIO is installed, but refused to read the processor.");
   return warn("Windows does not report the temperature of the processor. With LibreHardwareMonitor open, Proprius tries to read its sensors.");
 }
 
 function sensorDialog() {
-  dialog(`<h3>Read the Ryzen sensors</h3>
-    <p>The sensor is inside the processor and only a driver reaches it. Proprius will install PawnIO through winget, a signed, open source driver. It is only once, and it can be removed in Installed apps.</p>
+  dialog(`Read the Ryzen sensors`, `<p>The sensor is inside the processor and only a driver reaches it. Proprius will install PawnIO through winget, a signed, open source driver. It is only once, and it can be removed in Installed apps.</p>
     <p>The FACEIT anti-cheat may refuse PawnIO. If you play there, do not install it.</p>
-    <div class="dlg-err" id="sensor-err"></div>
-    <div class="dlg-acts"><button class="btn" data-close>Cancel</button><button class="btn primary" id="sensor-go">Install</button></div>`, (el, close) => {
+    <div class="dlg-err" id="sensor-err"></div>`, `<button class="btn" data-close>Cancel</button><button class="btn primary" id="sensor-go">Install</button>`, (el, close) => {
     const b = $("#sensor-go", el), err = $("#sensor-err", el);
     b.onclick = async () => {
       b.disabled = true; b.textContent = "Installing…"; err.textContent = "";
@@ -526,8 +629,9 @@ function onLive(l) {
   }
   for (const n of l.nets) { push(`net.${n.name}.rx`, n.rx); push(`net.${n.name}.tx`, n.tx); }
   if (l.battery) { push("battery.percent", l.battery.percent); if (l.battery.rateW) push("battery.rate", l.battery.rateW); }
-  if (sensorChanged && S.inv && (S.route === "cpu" || S.route === "sensors")) { render(); return; }
+  if (sensorChanged && S.inv) { render(); return; }
   updateBinds();
+  updateIcons();
   drawSparks();
 }
 
@@ -541,10 +645,13 @@ function connect() {
 }
 
 window.addEventListener("resize", () => drawSparks());
-$("#drawing").addEventListener("click", e => { const p = e.target.closest("[data-part]"); if (p) go(p.dataset.part); });
-$("#drawing").addEventListener("keydown", e => {
-  const p = e.target.closest("[data-part]");
-  if (p && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); go(p.dataset.part); $(`#drawing [data-part="${S.route}"]`)?.focus(); }
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.altKey || e.metaKey || e.repeat || !S.inv || e.target.closest("input")) return;
+  const list = routes(), step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+  if (S.route && e.key === "Escape") { const from = S.route; open(""); $(`[data-part="${from}"]`)?.focus(); }
+  else if (S.route && step) open(list[(list.indexOf(S.route) + step + list.length) % list.length]);
+  else if (e.key.toLowerCase() === "m") toggleOverlay();
+  else if (e.key.toLowerCase() === "r") refresh();
 });
 
 (async () => {

@@ -20,23 +20,24 @@ Graphics lists render adapters only: software adapters such as the Microsoft Bas
 
 ## Interface
 
-The window is a drawing of the computer. Each part shows its live value beside it; selecting one opens its data sheet on the right, and the plate at the bottom names the computer and the system.
+Every part is on one screen, with its live values. Selecting a part opens everything known about it; the arrows go to the next one and `Esc` comes back.
 
-| Drawn | Data |
+| Part | On the screen |
 | --- | --- |
-| Socket | One cell per thread, lit by its load |
-| Memory slots | One per slot of the board, empty ones dashed; the lit cells are the memory in use |
-| Card | Dedicated graphics; the bar is its load. Integrated graphics are a corner of the processor |
-| Drives | NVMe on the board, the others wired outside |
-| Rear ports | Network, sound and displays |
+| Processor | Usage and its last minute and a half, clock, temperature, power, load of each thread |
+| Graphics card | Usage, temperature, hotspot (NVIDIA), power, clocks, fan, VRAM. Integrated graphics get a smaller place beside a dedicated card |
+| Memory | In use, load, available, cached, committed, modules |
+| Storage | Read, write, activity and temperature of each drive, free space of each volume |
+| Network | Download and upload of each connected adapter |
+| Motherboard, displays, sensors, sound, battery | Main facts and values |
 
 ## Computer name
 
-*Rename*, on the plate, sets the machine name with `SetComputerNameExW(ComputerNamePhysicalDnsHostname)`: up to 15 letters, digits or hyphens, not only digits, no hyphen at either end. Windows applies it at the next restart; until then the plate shows the pending name (`ComputerName` against `ActiveComputerName` in the registry) and offers *Restart now* (`shutdown /r /t 5`).
+The pencil beside the name of the computer sets the machine name with `SetComputerNameExW(ComputerNamePhysicalDnsHostname)`: up to 15 letters, digits or hyphens, not only digits, no hyphen at either end. Windows applies it at the next restart; until then the top bar shows the pending name (`ComputerName` against `ActiveComputerName` in the registry) and offers *Restart now* (`shutdown /r /t 5`).
 
 ## On-screen monitor
 
-*On-screen monitor*, on the plate, shows or hides a click-through panel on the top left corner of the primary display. It has no settings, always starts off and closes with the Proprius window; minimizing the window keeps it on.
+*On-screen monitor*, on the top bar or with `M`, shows or hides a click-through panel on the top left corner of the primary display. It has no settings, always starts off and closes with the Proprius window; minimizing the window keeps it on.
 
 | Block | Values |
 | --- | --- |
@@ -66,7 +67,7 @@ FPS comes from an ETW session named `Proprius Frames`:
 | `Microsoft-Windows-DxgKrnl` | 184 | OpenGL and Vulkan |
 | `Microsoft-Windows-DxgKrnl` | 168, 252, 171 | Exclusive fullscreen detection |
 
-The text is drawn from glyph atlases of the B612 fonts, one per screen scale. Regenerate `internal/overlay/glyphs/` (Python with `fonttools`, `brotli` and `pillow`) with:
+The text is drawn from glyph atlases of the Geist fonts, one per screen scale. Regenerate `internal/overlay/glyphs/` (Python with `fonttools`, `brotli` and `pillow`) with:
 
 ```
 python tools/glyphs/make.py
@@ -151,7 +152,7 @@ The version is fixed at `33.25.12.7` in `tools/winres/main.go`.
 | `internal/shell/` | Data folder, app window, unelevated launch, icon and dialogs |
 | `internal/win32/` | Windows API bindings shared by the packages above |
 | `scripts/` | Embedded PowerShell for CIM inventory and slow sensors |
-| `web/` | Embedded interface |
+| `web/` | Embedded interface: `hw.js` draws the animated parts; `house.css` is the style shared by every app (type, buttons, panels, bars), `app.css` the layout of this one |
 | `assets/` | Icon sources |
 | `tools/glyphs/` | Glyph atlas generator |
 | `tools/winres/` | Windows resource generator |
@@ -159,4 +160,4 @@ The version is fixed at `33.25.12.7` in `tools/winres/main.go`.
 
 ## License
 
-Fonts: B612, SIL Open Font License (`web/fonts/LICENSE.txt`). `internal/pawnio/modules/AMDFamily17.bin`: [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules) 0.2.8, LGPL 2.1 (`internal/pawnio/modules/COPYING`).
+Fonts: Geist, Geist Mono and Geist Pixel, SIL Open Font License (`web/fonts/LICENSE.txt`). `internal/pawnio/modules/AMDFamily17.bin`: [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules) 0.2.8, LGPL 2.1 (`internal/pawnio/modules/COPYING`).
