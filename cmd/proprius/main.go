@@ -16,6 +16,7 @@ import (
 	"proprius/internal/api"
 	"proprius/internal/hardware"
 	"proprius/internal/legacy"
+	"proprius/internal/overlay"
 	"proprius/internal/server"
 	"proprius/internal/shell"
 	"proprius/web"
@@ -49,7 +50,8 @@ func main() {
 	events := server.NewHub()
 	monitor := hardware.NewMonitor(events)
 	go legacy.RetireFanControl(root)
-	api.Register(mux, token, monitor, events)
+	screen := overlay.New(monitor)
+	api.Register(mux, token, monitor, events, screen)
 	files := http.FileServer(http.FS(web.Files))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, ".woff2") {
@@ -83,11 +85,12 @@ func main() {
 	for {
 		time.Sleep(2 * time.Second)
 		ever, idle := events.Idle()
-		if events.Count() > 0 || (!ever && time.Since(start) < 90*time.Second) || (ever && idle < 6*time.Second) {
+		if events.Count() > 0 || shell.WindowOpen() || (!ever && time.Since(start) < 90*time.Second) || (ever && idle < 6*time.Second) {
 			continue
 		}
 		break
 	}
+	screen.Set(false)
 	hardware.StopHelpers()
 	os.Remove(sessionPath)
 }

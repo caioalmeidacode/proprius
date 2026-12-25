@@ -8,10 +8,11 @@ import (
 
 	"proprius/internal/computer"
 	"proprius/internal/hardware"
+	"proprius/internal/overlay"
 	"proprius/internal/server"
 )
 
-func Register(mux *http.ServeMux, token string, monitor *hardware.Monitor, events *server.Hub) {
+func Register(mux *http.ServeMux, token string, monitor *hardware.Monitor, events *server.Hub, screen *overlay.Service) {
 	auth := func(h http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			if r.Header.Get("X-Proprius") != token && r.URL.Query().Get("t") != token {
@@ -61,6 +62,26 @@ func Register(mux *http.ServeMux, token string, monitor *hardware.Monitor, event
 			return
 		}
 		server.WriteJSON(w, map[string]bool{"ok": true})
+	}))
+
+	mux.HandleFunc("GET /api/overlay", auth(func(w http.ResponseWriter, r *http.Request) {
+		server.WriteJSON(w, screen.Status())
+	}))
+
+	mux.HandleFunc("POST /api/overlay", auth(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Active bool `json:"active"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
+			server.WriteError(w, 400, "pedido inválido")
+			return
+		}
+		st, err := screen.Set(req.Active)
+		if err != nil {
+			server.WriteError(w, 500, err.Error())
+			return
+		}
+		server.WriteJSON(w, st)
 	}))
 
 	mux.HandleFunc("GET /api/events", auth(func(w http.ResponseWriter, r *http.Request) {

@@ -17,6 +17,8 @@ func OpenWindow(root, url string) {
 	exec.Command(opener, url).Start()
 }
 
+func WindowOpen() bool { return false }
+
 func Fatal(msg string) {
 	fmt.Fprintln(os.Stderr, msg)
 	os.Exit(1)

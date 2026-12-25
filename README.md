@@ -1,6 +1,6 @@
 # Proprius
 
-Hardware viewer for Windows: processor, graphics, memory, motherboard, storage, network, displays, battery, audio and sensors in one window, with live usage, clocks and temperatures.
+Hardware viewer for Windows: processor, graphics, memory, motherboard, storage, network, displays, battery, audio and sensors in one window, with live usage, clocks and temperatures, and an on-screen monitor for games.
 
 ## Sources
 
@@ -21,6 +21,33 @@ Graphics lists render adapters only: software adapters such as the Microsoft Bas
 ## Computer name
 
 *Renomear* on the overview sets the machine name with `SetComputerNameExW(ComputerNamePhysicalDnsHostname)`: up to 15 letters, digits or hyphens, not only digits, no hyphen at either end. Windows applies it at the next restart; until then the overview shows the pending name (`ComputerName` against `ActiveComputerName` in the registry) and offers *Reiniciar agora* (`shutdown /r /t 5`).
+
+## On-screen monitor
+
+*Monitor na tela*, at the top of the sidebar, shows or hides a click-through panel on the top left corner of the primary display. It has no settings, always starts off and closes with the Proprius window; minimizing the window keeps it on.
+
+| Block | Values |
+| --- | --- |
+| Game | FPS and frame time of the last second, a graph of the last 120 frames; 1% low, minimum, average and maximum of the last minute. Shown while the window in front presents at least 5 frames per second |
+| Graphics | Usage, temperature, core and memory clocks, VRAM, power; the dedicated card when there is one |
+| Processor | Usage, temperature (LibreHardwareMonitor only, ACPI zones are left out), clock, power |
+| Memory | Load, used and total |
+
+The panel is a topmost layered window drawn with `UpdateLayeredWindow`, twice per second. Nothing is injected into the game, so it does not appear over exclusive fullscreen: use borderless or windowed mode.
+
+FPS comes from an ETW session named `Proprius Frames`:
+
+| Provider | Events | Games |
+| --- | --- | --- |
+| `Microsoft-Windows-DXGI` | 42, 55 | Direct3D 10 to 12 |
+| `Microsoft-Windows-D3D9` | 1 | Direct3D 9 |
+| `Microsoft-Windows-DxgKrnl` | 184 | OpenGL and Vulkan |
+
+The text is drawn from glyph atlases of the Geist fonts, one per screen scale. Regenerate `internal/overlay/glyphs/` (Python with `fonttools`, `brotli` and `pillow`) with:
+
+```
+python tools/glyphs/make.py
+```
 
 ## Fan control removed
 
@@ -72,12 +99,15 @@ go run tools/winres/main.go
 | `internal/nvml/` | NVML bindings: NVIDIA sensors, factory cooling |
 | `internal/computer/` | Computer name: validation, pending name, rename and restart |
 | `internal/hardware/` | CPUID decoding, inventory model, native and CIM collection, live sampling, sensors and parsers; `*_windows.go` for PDH, D3DKMT, topology and displays, `platform_other.go` for tests on other systems |
+| `internal/frames/` | FPS: ETW session, per-process frame history and statistics |
+| `internal/overlay/` | On-screen monitor: panel content, drawing, glyph atlases, window |
 | `internal/server/` | Local listener, JSON responses and the event hub |
 | `internal/shell/` | Data folder, app window, unelevated launch, icon and dialogs |
 | `internal/win32/` | Windows API bindings shared by the packages above |
 | `scripts/` | Embedded PowerShell for CIM inventory and slow sensors |
 | `web/` | Embedded interface |
 | `assets/` | Icon sources |
+| `tools/glyphs/` | Glyph atlas generator |
 | `tools/winres/` | Windows resource generator |
 
 ## License

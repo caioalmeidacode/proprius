@@ -50,6 +50,8 @@ func appWindows() []uintptr {
 	return append([]uintptr(nil), foundWindows...)
 }
 
+func WindowOpen() bool { return len(appWindows()) > 0 }
+
 func focusExisting() bool {
 	ws := appWindows()
 	if len(ws) == 0 {

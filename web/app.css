@@ -73,6 +73,20 @@ aside.sidebar {
 }
 @keyframes growY { from { transform: scaleY(0); } }
 
+.overlay-toggle {
+  display: flex; align-items: center; gap: 11px; height: 44px; padding: 0 12px 0 11px; border-radius: 12px; text-align: left;
+  border: 1px solid var(--line-2); background: var(--bg-2); color: var(--fg-2); transition: color var(--t), background var(--t), border-color var(--t);
+}
+.overlay-toggle svg { width: 18px; height: 18px; flex: none; }
+.overlay-toggle span { flex: 1; font-weight: 500; font-size: 13px; }
+.overlay-toggle i { position: relative; width: 32px; height: 18px; border-radius: 18px; background: rgba(255,255,255,.14); flex: none; transition: background var(--t); }
+.overlay-toggle i::after { content: ""; position: absolute; left: 3px; top: 3px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: transform var(--t) var(--out), background var(--t); }
+.overlay-toggle:hover { color: var(--fg); border-color: var(--line-3); }
+.overlay-toggle:disabled { opacity: .5; pointer-events: none; }
+.overlay-toggle:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.overlay-toggle[aria-checked="true"] { color: var(--fg); background: var(--bg-4); border-color: var(--line-3); }
+.overlay-toggle[aria-checked="true"] i { background: #fff; }
+.overlay-toggle[aria-checked="true"] i::after { transform: translateX(14px); background: #000; }
 .nav-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: .12em; color: var(--fg-4); padding: 20px 11px 8px; }
 .nav { overflow-y: auto; flex: 1; margin: 0 -4px; padding: 0 4px; }
 .nav-item .hw { width: 20px; height: 20px; flex: none; stroke-width: 3.4; }
@@ -220,6 +234,9 @@ aside.sidebar {
 @media (max-width: 860px) {
   :root { --sidebar: 72px; }
   .brand .word, .nav-item span, .nav-item .nv, .nav-item .cnt, .nav-label, .side-bottom { display: none; }
+  .overlay-toggle { justify-content: center; padding: 0; }
+  .overlay-toggle span, .overlay-toggle i { display: none; }
+  .overlay-toggle[aria-checked="true"] { background: #fff; color: #000; }
 }
 main.main { position: relative; z-index: 1; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
 .view { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 34px 40px 80px; }

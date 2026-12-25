@@ -19,7 +19,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-const S = { inv: null, live: null, pc: null, route: localStorage.getItem("pr_route") || "overview", hist: {} };
+const S = { inv: null, live: null, pc: null, overlay: { active: false }, route: localStorage.getItem("pr_route") || "overview", hist: {} };
 const HIST = 90;
 let BINDS = [];
 
@@ -250,10 +250,13 @@ function renderSidebar() {
   if (!$(".brand", sb)) {
     sb.innerHTML = `
       <div class="brand"><canvas id="logo"></canvas><div class="word">Proprius</div></div>
+      <button class="overlay-toggle" id="overlay" role="switch" title="Mostra FPS, vídeo, processador e memória no canto da tela">${svg("overlay")}<span>Monitor na tela</span><i></i></button>
       <div class="nav-label">Peças</div>
       <nav class="nav" id="nav"></nav>
       <div class="side-bottom" id="sb-stats"></div>`;
     Chip.attach($("#logo"), { line: 1, scale: 2.2 });
+    $("#overlay").onclick = toggleOverlay;
+    syncOverlay();
   }
   $("#nav").innerHTML = routes().map(r => `<button class="nav-item ${S.route === r.id ? "active" : ""}" data-go="${r.id}">
       <span data-hw-bind="${esc(r.bind)}" style="display:contents">${HW.svg(r.kind)}</span><span>${esc(r.label)}</span>
@@ -263,6 +266,23 @@ function renderSidebar() {
     <div class="row"><span>Ligado há</span>${bindText(l => dur(l.uptime)).replace("<span", "<b").replace("</span>", "</b>")}</div>
     <div class="row"><span>Processos</span>${bindText(l => nf(l.processes)).replace("<span", "<b").replace("</span>", "</b>")}</div>
     <div class="row"><span>Threads</span>${bindText(l => nf(l.threads)).replace("<span", "<b").replace("</span>", "</b>")}</div>`;
+}
+
+function syncOverlay() {
+  const b = $("#overlay");
+  if (b) b.setAttribute("aria-checked", String(S.overlay.active));
+}
+
+async function toggleOverlay() {
+  const b = $("#overlay");
+  b.disabled = true;
+  try {
+    S.overlay = await api("POST", "/api/overlay", { active: !S.overlay.active });
+    if (S.overlay.warning) toast(S.overlay.warning, "error", 8000);
+    else if (S.overlay.active) toast("Ativo no canto da tela. Pode minimizar o Proprius. No jogo, use janela sem bordas.", "info", 7000);
+  } catch (e) { toast(e.message, "error", 8000); }
+  b.disabled = false;
+  syncOverlay();
 }
 
 function go(route) {
@@ -649,6 +669,7 @@ window.addEventListener("resize", () => drawSparks());
     if (inv.ready) S.inv = inv;
   } catch (e) { toast(e.message, "error", 8000); }
   try { S.pc = await api("GET", "/api/computer"); } catch { }
+  try { S.overlay = await api("GET", "/api/overlay"); } catch { }
   render();
   connect();
 })();
